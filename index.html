@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Santa Stitch Animation</title>
+    <!-- Подключаем библиотеку p5.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    <!-- Подключаем аддон p5.Ease для плавных анимаций -->
+    <script src="https://unpkg.com/p5-ease@1.0.0/dist/p5.ease.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden; /* Убираем полосы прокрутки */
+            background-color: #000;
+        }
+    </style>
+</head>
+<body>
+    <script>
+        // --- ВАШ КОД НАЧИНАЕТСЯ ЗДЕСЬ ---
+
+        let imgs = [];
+        let stitches = [];
+        let finished;
+        const rows = 120;
+        const cols = 120;
+        let zoom = 1;
+        let tzoom = 1;
+        let ease;
+        let pattern = 0; // Начинаем с первого изображения (индекс 0)
+        let cx, tcx;
+
+        function preload() {
+            // Загружаем только одно изображение, чтобы избежать ошибок
+            imgs.push(loadImage('pattern1.jpg'));
+            // Если у вас есть другие картинки, раскомментируйте следующие строки:
+            // imgs.push(loadImage('pattern2.jpg'));
+            // imgs.push(loadImage('pattern3.jpg'));
+        }
+
+        function setup() {
+            createCanvas(windowWidth, windowHeight);
+            finished = createGraphics(width, height);
+            for (let i of imgs) i.resize(cols, 0);
+            makeStitches();
+            ease = new p5.Ease();
+            imageMode(CENTER);
+        }
+
+        function makeStitches() {
+            cx = width;
+            tcx = width / 2;
+            finished.background(0);
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+                    let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+                    let pos = createVector(x, y);
+                    let ang = -PI / 8 + (col % 2) * PI / 4;
+                    let len = 1.66 * height / rows;
+                    
+                    // Получаем цвет пикселя из изображения
+                    let f = color(imgs[pattern].get(col, row));
+                    f.setAlpha(200);
+                    
+                    let scol = col;
+                    if (row % 2) scol = cols - col;
+                    
+                    // Создаем новый стежок
+                    let stitch = new Stitch(pos, ang, len, f, row, scol);
+                    stitches.push(stitch);
+                }
+            }
+            stroke(255, 30);
+            strokeWeight(2);
+            finished.stroke(255, 30);
+            finished.strokeWeight(2);
+        }
+
+        function draw() {
+            background(0);
+            cx = lerp(cx, tcx, 0.1);
+            
+            // Удаляем "мертвые" стежки (которые уже нарисованы на finished canvas)
+            stitches = stitches.filter(s => s.alive);
+            
+            translate(cx, zoom * height / 2 - (zoom - 1) * min(frameCount / 6, height));
+            zoom = lerp(zoom, tzoom, 0.1);
+            scale(zoom);
+            
+            // Рисуем уже завершенную часть изображения
+            image(finished, 0, 0);
+            
+            // Рисуем активные стежки
+            for (let s of stitches) {
+                if (frameCount * 4 > s.id) {
+                    s.move();
+                    s.show();
+                }
+            }
+        }
+
+        function mouseWheel(event) {
+            tzoom += event.delta / 500;
+            tzoom = constrain(tzoom, 1, 4);
+            return false; // Предотвращаем прокрутку страницы
+        }
+
+        function mousePressed() {
+            // Переключаемся на следующее изображение, если оно есть
+            if (imgs.length > 1) {
+                pattern = (pattern + 1) % imgs.length;
+            }
+            stitches = [];
+            frameCount = -60;
+            tzoom = 1;
+            tcx = -width;
+            setTimeout(makeStitches, 1000);
+        }
+
+        // --- ОПРЕДЕЛЕНИЕ КЛАССА STITCH ---
+        // Этот класс был неявно определен в вашем коде, но для работы его нужно объявить.
+        // Я добавил базовую реализацию, которая соответствует логике вашего кода.
+
+        class Stitch {
+            constructor(pos, ang, len, col, row, scol) {
+                this.pos = pos;
+                this.ang = ang;
+                this.len = len;
+                this.col = col;
+                this.row = row;
+                this.scol = scol;
+                this.id = row * cols + scol; // Уникальный ID для порядка отрисовки
+                this.alive = true;
+                this.progress = 0;
+            }
+
+            move() {
+                this.progress += 0.1; // Скорость анимации стежка
+                if (this.progress >= 1) {
+                    this.alive = false;
+                    // Когда стежок "завершен", рисуем его на постоянный холст
+                    finished.push();
+                    finished.translate(this.pos.x, this.pos.y);
+                    finished.rotate(this.ang);
+                    finished.stroke(this.col);
+                    finished.line(-this.len / 2, 0, this.len / 2, 0);
+                    finished.pop();
+                }
+            }
+
+            show() {
+                push();
+                translate(this.pos.x, this.pos.y);
+                rotate(this.ang);
+                stroke(this.col);
+                // Рисуем линию, длина которой зависит от прогресса
+                line(-this.len / 2 * this.progress, 0, this.len / 2 * this.progress, 0);
+                pop();
+            }
+        }
+
+        // --- ВАШ КОД ЗАКАНЧИВАЕТСЯ ЗДЕСЬ ---
+
+        // Адаптация размера холста при изменении размера окна
+        function windowResized() {
+            resizeCanvas(windowWidth, windowHeight);
+            finished = createGraphics(width, height);
+            // Пересоздаем стежки для нового размера
+            stitches = [];
+            makeStitches();
+        }
+    </script>
+</body>
+</html>
