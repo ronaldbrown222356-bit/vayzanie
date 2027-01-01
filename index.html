@@ -1,389 +1,396 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Вязание</title>
-    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body {
-            width: 100%; height: 100%;
-            overflow: hidden;
-            background: #000;
-            user-select: none;
-        }
-        #canvas {
-            display: block;
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            z-index: 1;
-        }
-        #textScreen {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: #000;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 10;
-            padding: 6vh 8vw;
-        }
-        #textScreen.active { display: flex; }
-        #handwrittenText {
-            font-family: 'Dancing Script', cursive;
-            color: #fff;
-            text-align: center;
-            line-height: 1.7;
-            max-width: 100%;
-            max-height: 100%;
-            overflow: hidden;
-            text-shadow: 0 0 10px rgba(255,255,255,0.5);
-            white-space: pre-wrap;
-            word-wrap: break-word;
-        }
-        .cursor {
-            display: inline-block;
-            width: 2px;
-            height: 1em;
-            background: #fff;
-            margin-left: 3px;
-            vertical-align: text-bottom;
-            animation: blink 0.7s infinite;
-        }
-        @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
-        .letter {
-            display: inline;
-            opacity: 0;
-            animation: inkAppear 0.35s forwards;
-        }
-        @keyframes inkAppear {
-            0%   { opacity: 0; transform: scale(0.7); filter: blur(2px); }
-            60%  { opacity: 1; transform: scale(1.08); filter: blur(0); }
-            100% { opacity: 1; transform: scale(1); filter: blur(0); }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вязаная галерея</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
-    <canvas id="canvas"></canvas>
-    <div id="textScreen">
-        <div id="handwrittenText"></div>
-    </div>
+  <canvas id="canvas"></canvas>
 
-    <script>
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d');
-        const textScreen = document.getElementById('textScreen');
-        const textElement = document.getElementById('handwrittenText');
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
 
-        let width, height;
-        const totalScenes = 3;
-        let images = [];
-        let texts = [];
-        let audios = [];
-        let resourcesLoaded = false;
+    // Создаем буферный канвас для финального изображения
+    const finished = document.createElement('canvas');
+    const fctx = finished.getContext('2d');
 
-        const defaultTexts = [
-            "Every stitch tells a story, every thread holds a memory woven through time...",
-            "In the quiet rhythm of the needle, we find peace and the beauty of creation...",
-            "The pattern emerges slowly, like life itself, one moment at a time..."
-        ];
+    let width = canvas.width = finished.width = window.innerWidth;
+    let height = canvas.height = finished.height = window.innerHeight;
 
-        const STATE = {
-            GALLERY: 'gallery',
-            KNITTING: 'knitting',
-            WRITING: 'writing',
-            PAUSED: 'paused'
-        };
+    // Ваши картины и музыка к каждой из них
+    // ВАЖНО: Замените пути на реальные файлы или используйте base64/ссылки
+    const items = [
+      { img: 'pattern1.jpg', audio: 'music1.mp3' },
+      { img: 'pattern2.jpg', audio: 'music2.mp3' },
+      { img: 'pattern3.jpg', audio: 'music3.mp3' }
+    ];
 
-        let state = STATE.GALLERY;
-        let previousState = null;
+    let patternData = [];
+    let preRenderedCanvases = []; // Кэш готовых связанных картин для галереи
+    let currentAudio = new Audio();
+    currentAudio.loop = true;
 
-        // Галерея
-        let galleryScene = 0;
-        let galleryOffset = 0;
-        let galleryTarget = 0;
-        let animFrameGallery = null;
+    let stitches = [];
+    const rows = 120;
+    const cols = 120;
 
-        // Вязание
-        let knitScene = 0;
-        let knitProgress = 0;
-        let knitStart = 0;
-        let knitDuration = 7000;
-        let animFrameKnit = null;
+    // Состояния: 'gallery' (выбор колёсиком), 'knitting' (вязание), 'paused' (пауза), 'waiting' (3 сек пауза перед следующей)
+    let mode = 'loading';
+    let currentIndex = 0;
+    let galleryOffsetY = 0;
+    let targetGalleryOffsetY = 0;
+    let wheelLock = false;
 
-        // Текст
-        let writeScene = 0;
-        let charIndex = 0;
-        let writeTimeout = null;
+    let cx = width;
+    let tcx = width / 2;
+    let frameCount = 0;
+    let nextTimer = null;
 
-        function resize() {
-            width = canvas.width = window.innerWidth;
-            height = canvas.height = window.innerHeight;
-            if (state === STATE.GALLERY && resourcesLoaded) drawGallery();
-        }
-        window.addEventListener('resize', resize);
-        resize();
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
+    const map = (val, inMin, inMax, outMin, outMax) =>
+      outMin + ((val - inMin) / (inMax - inMin)) * (outMax - outMin);
+    const random = (min, max) => Math.random() * (max - min) + min;
 
-        async function loadResources() {
-            for (let i = 1; i <= 3; i++) {
-                const img = new Image();
-                img.src = `pattern${i}.jpg`;
-                await new Promise(r => { img.onload = r; img.onerror = r; });
-                images.push(img);
-            }
-            for (let i = 1; i <= 3; i++) {
-                try {
-                    const res = await fetch(`${i}.txt`);
-                    texts.push(res.ok ? (await res.text()).trim() : defaultTexts[i-1]);
-                } catch { texts.push(defaultTexts[i-1]); }
-            }
-            for (let i = 1; i <= 3; i++) {
-                const a = new Audio(`music${i}.mp3`);
-                a.preload = 'auto';
-                audios.push(a);
-            }
-            resourcesLoaded = true;
-            drawGallery();
-        }
+    function maclaurinCosine(_x) {
+      let nTerms = 6;
+      _x *= Math.PI;
+      let xp = 1;
+      let x2 = _x * _x;
+      let sig = 1;
+      let fact = 1;
+      let _y = xp;
+      for (let i = 0; i < nTerms; i++) {
+        xp *= x2;
+        sig = 0 - sig;
+        fact *= i * 2 + 1;
+        fact *= i * 2 + 2;
+        _y += sig * (xp / fact);
+      }
+      return (1 - _y) / 2;
+    }
 
-        function drawImageFull(image, yShift = 0, alpha = 1) {
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            const ratio = image.width / image.height;
-            let w, h;
-            if (width / height > ratio) {
-                h = height;
-                w = height * ratio;
-            } else {
-                w = width;
-                h = width / ratio;
-            }
-            const x = (width - w) / 2;
-            const y = yShift + (height - h) / 2;
-            ctx.drawImage(image, x, y, w, h);
-            ctx.restore();
-        }
+    class Stitch {
+      constructor(x, y, ang, len, colorStr, row, col) {
+        this.x = -x / 2;
+        this.y = height / 2;
+        this.tx = x;
+        this.ty = y;
+        this.ang = 0;
+        this.tang = ang;
+        this.len = len;
+        this.color = colorStr;
+        this.row = row;
+        this.col = col;
+        this.counter = 0;
+        this.alive = true;
+        this.t = 0;
+        this.id = row * cols + col;
+      }
 
-        function drawGallery() {
-            ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = '#000';
-            ctx.fillRect(0, 0, width, height);
+      show() {
+        let dang = map(this.y, height / 2, this.ty, 0, Math.PI);
+        let mult = 1 + 3 * Math.sin(dang);
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.ang);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, this.len / 5, (mult * this.len) / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
 
-            const diff = galleryTarget - galleryOffset;
-            if (Math.abs(diff) > 0.001) {
-                galleryOffset += diff * 0.1;
-            } else {
-                galleryOffset = galleryTarget;
-                if (galleryOffset >= 0.99) {
-                    galleryScene = (galleryScene + 1) % totalScenes;
-                    galleryOffset = 0;
-                    galleryTarget = 0;
-                }
-            }
+      stamp() {
+        fctx.save();
+        fctx.translate(width / 2, height / 2);
+        fctx.translate(this.x, this.y);
+        fctx.lineWidth = random(1, 2);
+        fctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        fctx.scale(random(0.8, 1.1), 1);
+        fctx.rotate(this.ang);
+        fctx.fillStyle = this.color;
+        fctx.beginPath();
+        fctx.ellipse(0, 0, this.len / 5, this.len / 2, 0, 0, Math.PI * 2);
+        fctx.fill();
+        fctx.stroke();
+        fctx.restore();
+      }
 
-            const currImg = images[galleryScene];
-            const nextImg = images[(galleryScene + 1) % totalScenes];
+      move() {
+        let q = maclaurinCosine(this.t);
+        this.t = constrain(this.t + 0.01, 0.0, 1.0);
+        this.counter += 1;
+        this.x = lerp(this.x, this.tx, q);
+        this.y = lerp(this.y, this.ty, q);
 
-            drawImageFull(currImg, -galleryOffset * height, 1 - galleryOffset * 0.5);
-            drawImageFull(nextImg, height - (1 - galleryOffset) * height, galleryOffset);
-
-            if (state === STATE.GALLERY) {
-                animFrameGallery = requestAnimationFrame(drawGallery);
-            }
-        }
-
-        function startKnitting(sceneIndex) {
-            state = STATE.KNITTING;
-            knitScene = sceneIndex;
-            knitProgress = 0;
-            knitStart = performance.now();
-
-            textScreen.classList.remove('active');
-
-            audios.forEach(a => { a.pause(); a.currentTime = 0; });
-            try { audios[knitScene].play(); } catch(e){}
-
-            loopKnitting();
+        if (this.counter > 25) {
+          this.ang = lerp(this.ang, this.tang, 0.2);
+        } else {
+          this.ang = Math.PI / 2 + Math.atan2(this.ty - this.y, this.tx - this.x);
         }
 
-        function loopKnitting() {
-            if (state !== STATE.KNITTING) return;
-
-            const now = performance.now();
-            const elapsed = now - knitStart;
-            knitProgress = Math.min(elapsed / knitDuration, 1);
-
-            const p = knitProgress;
-            const ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
-
-            ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = '#000';
-            ctx.fillRect(0, 0, width, height);
-
-            const img = images[knitScene];
-            const ratio = img.width / img.height;
-            let drawW, drawH, dX, dY;
-
-            if (width / height > ratio) {
-                drawH = height * ease;
-                drawW = drawH * ratio;
-            } else {
-                drawW = width;
-                drawH = (width / ratio) * ease;
-            }
-            dX = (width - drawW) / 2;
-            dY = 0;
-
-            const srcH = img.height * ease;
-            ctx.drawImage(img, 0, 0, img.width, srcH, dX, dY, drawW, drawH);
-
-            if (knitProgress < 1) {
-                ctx.beginPath();
-                ctx.moveTo(0, dY + drawH);
-                ctx.lineTo(width, dY + drawH);
-                ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-                ctx.lineWidth = 2;
-                ctx.shadowColor = '#fff';
-                ctx.shadowBlur = 6;
-                ctx.stroke();
-                ctx.shadowBlur = 0;
-            }
-
-            if (knitProgress < 1) {
-                animFrameKnit = requestAnimationFrame(loopKnitting);
-            } else {
-                setTimeout(() => startWriting(knitScene), 500);
-            }
+        if (this.counter > 35) {
+          this.stamp();
+          this.alive = false;
         }
+      }
+    }
 
-        function fitText(text) {
-            let size = Math.min(width * 0.06, 80);
-            textElement.style.fontSize = size + 'px';
+    // Генерируем сразу готовую связанную картину для главного экрана
+    function buildPreRenderedCanvas(imgData) {
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = height;
+      const g = c.getContext('2d');
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, width, height);
 
-            const div = document.createElement('div');
-            div.style.cssText = `position:absolute; visibility:hidden; font-family:'Dancing Script'; line-height:1.7; max-width:${width*0.85}px; white-space:pre-wrap;`;
-            div.textContent = text;
-            document.body.appendChild(div);
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+          let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
+          let len = 1.66 * height / rows;
 
-            while (div.offsetHeight > height * 0.85 && size > 20) {
-                size -= 2;
-                div.style.fontSize = size + 'px';
-            }
-            document.body.removeChild(div);
-            return size;
+          let r = 180, gr = 180, b = 180;
+          if (imgData && row < imgData.height && col < imgData.width) {
+            const idx = (row * imgData.width + col) * 4;
+            r = imgData.data[idx];
+            gr = imgData.data[idx + 1];
+            b = imgData.data[idx + 2];
+          }
+
+          g.save();
+          g.translate(width / 2 + x, height / 2 + y);
+          g.lineWidth = random(1, 2);
+          g.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          g.scale(random(0.8, 1.1), 1);
+          g.rotate(ang);
+          g.fillStyle = `rgba(${r}, ${gr}, ${b}, ${200 / 255})`;
+          g.beginPath();
+          g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.restore();
         }
+      }
+      return c;
+    }
 
-        function startWriting(sceneIndex) {
-            state = STATE.WRITING;
-            writeScene = sceneIndex;
-            charIndex = 0;
-            textElement.innerHTML = '';
-
-            const size = fitText(texts[sceneIndex]);
-            textElement.style.fontSize = size + 'px';
-
-            const cursor = document.createElement('span');
-            cursor.className = 'cursor';
-            textElement.appendChild(cursor);
-
-            textScreen.classList.add('active');
-            typeNextChar();
-        }
-
-        function typeNextChar() {
-            if (state !== STATE.WRITING) return;
-
-            const txt = texts[writeScene];
-            const cursor = textElement.querySelector('.cursor');
-
-            if (charIndex < txt.length) {
-                const ch = txt[charIndex];
-                const span = document.createElement('span');
-                span.className = 'letter';
-                span.textContent = ch === ' ' ? '\u00A0' : ch;
-                textElement.insertBefore(span, cursor);
-                charIndex++;
-
-                let delay = 50 + Math.random() * 40;
-                if ('.,!?;'.includes(ch)) delay += 200;
-                if (ch === '\n') delay += 300;
-
-                writeTimeout = setTimeout(typeNextChar, delay);
-            } else {
-                writeTimeout = setTimeout(() => {
-                    textScreen.classList.remove('active');
-                    const next = (writeScene + 1) % totalScenes;
-                    startKnitting(next);
-                }, 3000);
-            }
-        }
-
-        window.addEventListener('wheel', (e) => {
-            if (state !== STATE.GALLERY) return;
-            e.preventDefault();
-            galleryTarget += e.deltaY > 0 ? 1 : -1;
-            galleryTarget = Math.max(0, Math.min(galleryTarget, 1));
-        }, { passive: false });
-
-        function handleInteraction() {
-            if (state === STATE.GALLERY) {
-                startKnitting(galleryScene);
-            } else if (state === STATE.PAUSED) {
-                resume();
-            } else if (state === STATE.KNITTING || state === STATE.WRITING) {
-                pause();
-            }
-        }
-
-        document.addEventListener('click', handleInteraction);
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') goToGallery();
+    function loadImages() {
+      const promises = items.map(item => {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const off = document.createElement('canvas');
+            const aspect = img.height / img.width;
+            off.width = cols;
+            off.height = Math.max(rows, Math.round(cols * aspect));
+            const octx = off.getContext('2d');
+            octx.drawImage(img, 0, 0, off.width, off.height);
+            resolve(octx.getImageData(0, 0, off.width, off.height));
+          };
+          img.onerror = () => resolve(null);
+          img.src = item.img;
         });
+      });
 
-        function pause() {
-            previousState = state;
-            state = STATE.PAUSED;
-            audios.forEach(a => a.pause());
-            if (previousState === STATE.KNITTING) {
-                cancelAnimationFrame(animFrameKnit);
-            } else if (previousState === STATE.WRITING) {
-                clearTimeout(writeTimeout);
-            }
+      Promise.all(promises).then(results => {
+        patternData = results;
+        preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+        mode = 'gallery';
+        requestAnimationFrame(draw);
+      });
+    }
+
+    function playAudioFor(index) {
+      currentAudio.pause();
+      currentAudio.src = items[index].audio;
+      currentAudio.currentTime = 0;
+      currentAudio.play().catch(() => {}); 
+    }
+
+    function startKnitting(index) {
+      clearTimeout(nextTimer);
+      currentIndex = index;
+      mode = 'knitting';
+      frameCount = 0;
+      cx = width;
+      tcx = width / 2;
+
+      fctx.fillStyle = '#000';
+      fctx.fillRect(0, 0, width, height);
+      stitches = [];
+
+      const imgData = patternData[currentIndex];
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+          let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
+          let len = 1.66 * height / rows;
+
+          let r = 200, g = 200, b = 200;
+          if (imgData && row < imgData.height && col < imgData.width) {
+            const idx = (row * imgData.width + col) * 4;
+            r = imgData.data[idx];
+            g = imgData.data[idx + 1];
+            b = imgData.data[idx + 2];
+          }
+          let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
+          let scol = (row % 2) ? (cols - col) : col;
+          stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
+        }
+      }
+
+      playAudioFor(currentIndex);
+    }
+
+    function enterFullscreen() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      }
+    }
+
+    function exitToGallery() {
+      clearTimeout(nextTimer);
+      currentAudio.pause();
+      stitches = [];
+      mode = 'gallery';
+      galleryOffsetY = 0;
+      targetGalleryOffsetY = 0;
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, width, height);
+
+      if (mode === 'gallery') {
+        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.15);
+        if (preRenderedCanvases[currentIndex]) {
+          ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
+        }
+      } else {
+        if (mode === 'knitting') {
+          frameCount++;
+          cx = lerp(cx, tcx, 0.1);
+          stitches = stitches.filter(s => s.alive);
+
+          // Если все стежки закончили полёт — ждём 3 секунды и запускаем следующую картину
+          if (stitches.length === 0) {
+            mode = 'waiting';
+            nextTimer = setTimeout(() => {
+              tcx = -width;
+              setTimeout(() => {
+                const nextIdx = (currentIndex + 1) % items.length;
+                startKnitting(nextIdx);
+              }, 600);
+            }, 3000);
+          }
+        } else if (mode === 'waiting') {
+          cx = lerp(cx, tcx, 0.1);
         }
 
-        function resume() {
-            state = previousState;
-            try {
-                if (state === STATE.KNITTING) audios[knitScene].play();
-                if (state === STATE.WRITING) audios[writeScene].play();
-            } catch(e){}
+        ctx.save();
+        ctx.translate(cx, height / 2);
+        ctx.drawImage(finished, -width / 2, -height / 2);
 
-            if (state === STATE.KNITTING) {
-                knitStart = performance.now() - (knitProgress * knitDuration);
-                loopKnitting();
-            } else if (state === STATE.WRITING) {
-                typeNextChar();
-            }
+        for (let s of stitches) {
+          if (frameCount * 6 > s.id) {
+            if (mode === 'knitting') s.move();
+            s.show();
+          }
         }
+        ctx.restore();
+      }
+      requestAnimationFrame(draw);
+    }
 
-        function goToGallery() {
-            if (animFrameKnit) cancelAnimationFrame(animFrameKnit);
-            if (writeTimeout) clearTimeout(writeTimeout);
-            audios.forEach(a => { a.pause(); a.currentTime = 0; });
+    // Колёсико мыши: на главном экране листает картины
+    window.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      if (mode !== 'gallery' || wheelLock) return;
+      wheelLock = true;
+      setTimeout(() => { wheelLock = false; }, 250);
+      if (event.deltaY > 0) {
+        currentIndex = (currentIndex + 1) % items.length;
+        galleryOffsetY = height * 0.25;
+      } else {
+        currentIndex = (currentIndex - 1 + items.length) % items.length;
+        galleryOffsetY = -height * 0.25;
+      }
+      targetGalleryOffsetY = 0;
+    }, { passive: false });
 
-            state = STATE.GALLERY;
-            textScreen.classList.remove('active');
-            galleryOffset = 0;
-            galleryTarget = 0;
-            drawGallery();
-        }
+    // Клик мышью: старт из галереи ИЛИ пауза/продолжение во время вязания
+    window.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (mode === 'gallery') {
+        enterFullscreen();
+        startKnitting(currentIndex);
+      } else if (mode === 'knitting') {
+        mode = 'paused';
+        currentAudio.pause();
+      } else if (mode === 'paused') {
+        mode = 'knitting';
+        currentAudio.play().catch(() => {});
+      }
+    });
 
-        // Загрузка и сразу показ картины
-        loadResources();
-    </script>
+    // Esc: выход на главный экран галереи
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mode !== 'gallery') {
+        exitToGallery();
+      }
+    });
+
+    // Поддержка выхода из Fullscreen средствами самого браузера (если браузер перехватил Esc)
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && mode !== 'gallery') {
+        exitToGallery();
+      }
+    });
+
+    // Адаптация при изменении размера окна (вход/выход из Fullscreen)
+    window.addEventListener('resize', () => {
+      width = canvas.width = finished.width = window.innerWidth;
+      height = canvas.height = finished.height = window.innerHeight;
+      if (patternData.length > 0) {
+        preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+      }
+      if (mode === 'knitting' || mode === 'waiting') {
+        tcx = width / 2;
+        cx = width / 2;
+      }
+    });
+
+    loadImages();
+  </script>
 </body>
 </html>
