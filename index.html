@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Вязаная галерея</title>
+  <!-- Подключаем рукописный шрифт -->
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet">
   <style>
     html, body {
       margin: 0;
@@ -42,6 +44,13 @@
       { img: 'pattern3.jpg', audio: 'music3.mp3' }
     ];
 
+    // Тексты для каждой картины (соответствуют порядку items)
+    const texts = [
+      "Первая история...",
+      "Вторая история...",
+      "Третья история..."
+    ];
+
     let patternData = [];
     let preRenderedCanvases = []; // Кэш готовых связанных картин для галереи
     let currentAudio = new Audio();
@@ -51,7 +60,7 @@
     const rows = 120;
     const cols = 120;
 
-    // Состояния: 'gallery' (выбор колёсиком), 'knitting' (вязание), 'paused' (пауза), 'waiting' (3 сек пауза перед следующей)
+    // Состояния: 'gallery', 'knitting', 'paused', 'waiting', 'fading' (новое состояние для текста)
     let mode = 'loading';
     let currentIndex = 0;
     let galleryOffsetY = 0;
@@ -62,6 +71,11 @@
     let tcx = width / 2;
     let frameCount = 0;
     let nextTimer = null;
+
+    // Переменные для анимации текста
+    let fadeAlpha = 1;
+    let textProgress = 0;
+    let currentText = "";
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -239,6 +253,11 @@
       cx = width;
       tcx = width / 2;
 
+      // Сброс параметров текста
+      fadeAlpha = 1;
+      textProgress = 0;
+      currentText = texts[currentIndex] || "";
+
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
       stitches = [];
@@ -297,37 +316,75 @@
           ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
         }
       } else {
+        // Рисуем основу (картину)
         if (mode === 'knitting') {
           frameCount++;
           cx = lerp(cx, tcx, 0.1);
           stitches = stitches.filter(s => s.alive);
 
-          // Если все стежки закончили полёт — ждём 3 секунды и запускаем следующую картину
+          // Если все стежки закончили полёт — переходим к затуханию
           if (stitches.length === 0) {
-            mode = 'waiting';
-            nextTimer = setTimeout(() => {
-              tcx = -width;
-              setTimeout(() => {
-                const nextIdx = (currentIndex + 1) % items.length;
-                startKnitting(nextIdx);
-              }, 600);
-            }, 3000);
+            mode = 'fading';
           }
-        } else if (mode === 'waiting') {
-          cx = lerp(cx, tcx, 0.1);
+        } 
+        
+        // Логика затухания и печати текста
+        if (mode === 'fading') {
+           // Плавное уменьшение альфы до 0.2 (прозрачность 80%)
+           if (fadeAlpha > 0.2) {
+             fadeAlpha -= 0.01;
+           }
+           
+           // Печать текста
+           if (textProgress < currentText.length) {
+             // Скорость печати (чем меньше делитель, тем быстрее)
+             if (frameCount % 3 === 0) {
+               textProgress++;
+             }
+           } else {
+             // Текст дописан, ждем 3 секунды перед следующей картиной
+             // Проверяем, не запущен ли уже таймер
+             if (!nextTimer) {
+                nextTimer = setTimeout(() => {
+                  const nextIdx = (currentIndex + 1) % items.length;
+                  startKnitting(nextIdx);
+                }, 3000);
+             }
+           }
         }
 
+        // Отрисовка картины с учетом прозрачности
+        ctx.globalAlpha = fadeAlpha;
         ctx.save();
         ctx.translate(cx, height / 2);
         ctx.drawImage(finished, -width / 2, -height / 2);
+        ctx.restore();
+        ctx.globalAlpha = 1.0; // Сброс альфы для остального
 
-        for (let s of stitches) {
-          if (frameCount * 6 > s.id) {
-            if (mode === 'knitting') s.move();
-            s.show();
+        // Отрисовка стежков (только если вяжем)
+        if (mode === 'knitting') {
+          for (let s of stitches) {
+            if (frameCount * 6 > s.id) {
+              s.move();
+              s.show();
+            }
           }
         }
-        ctx.restore();
+
+        // Отрисовка текста (если печатаем или ждем)
+        if (mode === 'fading' && currentText) {
+           ctx.fillStyle = '#FFFFFF';
+           // Подбираем размер шрифта динамически
+           // Примерно 1/15 от ширины экрана, но не более 100px
+           const fontSize = Math.min(width / 10, 100); 
+           ctx.font = `${fontSize}px 'Caveat', cursive`;
+           ctx.textAlign = 'center';
+           ctx.textBaseline = 'middle';
+           
+           // Рисуем текст по центру поверх картины
+           const visibleText = currentText.substring(0, textProgress);
+           ctx.fillText(visibleText, width / 2, height / 2);
+        }
       }
       requestAnimationFrame(draw);
     }
@@ -384,7 +441,7 @@
       if (patternData.length > 0) {
         preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
       }
-      if (mode === 'knitting' || mode === 'waiting') {
+      if (mode === 'knitting' || mode === 'fading') {
         tcx = width / 2;
         cx = width / 2;
       }
