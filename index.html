@@ -3,12 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Knitted Gallery</title>
+  <title>Knit Gallery</title>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
   <style>
-    html, body {
+    * {
       margin: 0;
       padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -16,51 +20,337 @@
       user-select: none;
       font-family: 'Caveat', cursive;
     }
-    canvas {
-      display: block;
+
+    /* ===== НАЧАЛЬНЫЙ ЭКРАН ===== */
+    #startScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Строка поиска */
+    #searchBar {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      z-index: 110;
+    }
+
+    #searchInput {
+      width: 300px;
+      padding: 12px 20px;
+      font-size: 20px;
+      font-family: 'Caveat', cursive;
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 8px;
+      color: #fff;
+      outline: none;
+      transition: all 0.3s;
+    }
+
+    #searchInput:focus {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.6);
+    }
+
+    #searchInput::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    /* Бегущая строка */
+    #marquee {
+      position: fixed;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      transform: translateY(-50%);
+      z-index: 105;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #marqueeText {
+      display: inline-block;
+      white-space: nowrap;
+      font-size: 28px;
+      color: rgba(255, 255, 255, 0.9);
+      animation: marquee 60s linear infinite;
+      padding-left: 100%;
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* Вертикальный логотип */
+    #logo {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 106;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .logo-letter {
+      font-size: 48px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+      line-height: 1;
+    }
+
+    /* Контейнер с плашками */
+    #cardsContainer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 102;
+      overflow-x: auto;
+      overflow-y: hidden;
+      cursor: grab;
+    }
+
+    #cardsContainer:active {
+      cursor: grabbing;
+    }
+
+    #cardsContainer::-webkit-scrollbar {
+      display: none;
+    }
+
+    #cardsWrapper {
+      display: flex;
+      gap: 40px;
+      padding: 100px 60px;
+      min-width: max-content;
+      align-items: center;
+    }
+
+    .card {
+      width: 320px;
+      height: 220px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      color: #fff;
+      transition: all 0.3s;
       cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .card:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.5);
+      transform: scale(1.05);
+    }
+
+    .card-title {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .card-year {
+      font-size: 22px;
+      margin-bottom: 8px;
+      opacity: 0.8;
+    }
+
+    .card-author {
+      font-size: 20px;
+      opacity: 0.7;
+    }
+
+    /* ===== CANVAS ДЛЯ ВЯЗАНИЯ ===== */
+    #canvas {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 200;
+    }
+
+    #canvas.active {
+      display: block;
     }
   </style>
 </head>
 <body>
+  <!-- Начальный экран -->
+  <div id="startScreen">
+    <div id="searchBar">
+      <input type="text" id="searchInput" placeholder="🔍 Search by title, author, or year...">
+    </div>
+
+    <div id="marquee">
+      <div id="marqueeText">WELCOME TO KNIT GALLERY — A GLOBAL CELEBRATION OF WORLD ART IN YARN, WOOL, AND TEXTURE • DISCOVER ICONIC MASTERPIECES BY GREAT ARTISTS ALONGSIDE BOLD CONTEMPORARY WORKS FROM AROUND THE WORLD, ALL REIMAGINED THROUGH HAND-KNITTED CRAFT • FROM TIMELESS CLASSICS OF ART HISTORY TO FEARLESS MODERN VOICES, EVERY PIECE IS WOVEN WITH COLOR, HUMOR, AND TACTILE WARMTH • EXPLORE FAMILIAR PORTRAITS, AVANT-GARDE SCULPTURES, AND PLAYFUL TEXTILE INSTALLATIONS WHERE CENTURIES OF CREATIVITY MEET IN EVERY STITCH • NO BRUSHSTROKES, NO CANVAS — JUST PURE FIBER ART CONNECTING CULTURES, ERAS, AND IMAGINATIONS ACROSS THE GLOBE • STEP CLOSER, ADMIRE THE INTRICATE LOOPS, FLUFFY MOHAIR, AND CHUNKY WOOL TEXTURES, AND EXPERIENCE THE WORLD'S MOST INSPIRING ARTISTS LIKE NEVER BEFORE • AT KNIT GALLERY, GREAT MASTERS AND CONTEMPORARY CREATORS SHARE ONE SOFT, VIBRANT SPACE — WHERE ART HISTORY BECOMES COZY, PLAYFUL, AND ALIVE • EVERY THREAD TELLS A STORY • </div>
+    </div>
+
+    <div id="logo">
+      <div class="logo-letter">K</div>
+      <div class="logo-letter">N</div>
+      <div class="logo-letter">I</div>
+      <div class="logo-letter">T</div>
+      <div class="logo-letter">G</div>
+      <div class="logo-letter">A</div>
+      <div class="logo-letter">L</div>
+      <div class="logo-letter">L</div>
+      <div class="logo-letter">E</div>
+      <div class="logo-letter">R</div>
+      <div class="logo-letter">Y</div>
+    </div>
+
+    <div id="cardsContainer">
+      <div id="cardsWrapper"></div>
+    </div>
+  </div>
+
+  <!-- Canvas для вязания -->
   <canvas id="canvas"></canvas>
 
   <script>
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-
-    const finished = document.createElement('canvas');
-    const fctx = finished.getContext('2d');
-
-    let width = canvas.width = finished.width = window.innerWidth;
-    let height = canvas.height = finished.height = window.innerHeight;
-
+    // ===== ДАННЫЕ =====
     const items = [
       { 
         img: 'pattern1.jpg', 
         audio: 'music1.mp3',
-        title: '"The Kiss"',
-        author: 'Gustav Klimt\nCreated: 1907–1908',
+        title: 'The Kiss',
+        author: 'Gustav Klimt',
+        year: '1907-1908',
         textLeft: 'The most famous work by Austrian artist Gustav Klimt, this painting represents the pinnacle of his "Golden Phase." It depicts a couple in love, locked in a tender embrace at the edge of a flower-strewn meadow against a backdrop of radiant gold. The figures are draped in opulent, ornate garments: the man\'s attire is adorned with bold, geometric rectangles, while the woman\'s dress features fluid circles and floral motifs.',
         textRight: 'The painting symbolizes the triumph of love, sensuality, and harmony. To achieve a shimmering effect, the artist incorporated actual gold leaf. The original piece is housed in the Belvedere Gallery in Vienna.'
       },
       { 
         img: 'pattern2.jpg', 
         audio: 'music2.mp3',
-        title: '"The Scream"',
-        author: 'Edvard Munch\nYear of creation: 1893',
+        title: 'The Scream',
+        author: 'Edvard Munch',
+        year: '1893',
         textLeft: 'An iconic work by Norwegian artist Edvard Munch, which has become one of the primary symbols of Expressionism and human despair. Set against a backdrop of a blood-red sunset and a somber fjord, the painting depicts a figure with a face contorted in horror, hands pressed over their ears. The undulating lines of the sky and water intensify the sense of anxiety, panic, and inner turmoil.',
         textRight: 'According to the artist himself, he was inspired to create the painting during a walk at sunset, when he suddenly perceived an "infinite scream passing through nature." Munch produced four versions of this composition, using various techniques.'
       },
       { 
         img: 'pattern3.jpg', 
         audio: 'music3.mp3',
-        title: '"The Starry Night"',
-        author: 'Vincent van Gogh\n1889',
+        title: 'The Starry Night',
+        author: 'Vincent van Gogh',
+        year: '1889',
         textLeft: 'One of the most recognizable masterpieces of Post-Impressionism, painted by Vincent van Gogh during his stay at an asylum in Saint-Rémy-de-Provence. The painting depicts the view from his room\'s window before dawn, augmented by an imagined scene of a quiet village below.',
         textRight: 'Dynamic, swirling brushstrokes create the impression of a living, pulsating sky filled with bright stars and a radiant crescent moon. In the foreground, a dark cypress tree reaches upward, visually connecting the earth to the cosmos. The canvas is noted for its profound emotional depth and is housed in the Museum of Modern Art (MoMA) in New York City.'
       }
     ];
+
+    // ===== НАЧАЛЬНЫЙ ЭКРАН =====
+    const searchInput = document.getElementById('searchInput');
+    const cardsWrapper = document.getElementById('cardsWrapper');
+    const cardsContainer = document.getElementById('cardsContainer');
+    const startScreen = document.getElementById('startScreen');
+    const canvas = document.getElementById('canvas');
+
+    let filteredItems = [...items];
+
+    function renderCards() {
+      cardsWrapper.innerHTML = '';
+      filteredItems.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="card-title">"${item.title}"</div>
+          <div class="card-year">${item.year}</div>
+          <div class="card-author">${item.author}</div>
+        `;
+        card.addEventListener('click', () => startKnitting(items.indexOf(item)));
+        cardsWrapper.appendChild(card);
+      });
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      filteredItems = items.filter(item => 
+        item.title.toLowerCase().includes(query) ||
+        item.author.toLowerCase().includes(query) ||
+        item.year.includes(query)
+      );
+      renderCards();
+    });
+
+    // Горизонтальный скролл мышкой
+    let isDown = false;
+    let startX;
+    let scrollLeft;
+
+    cardsContainer.addEventListener('mousedown', (e) => {
+      isDown = true;
+      startX = e.pageX - cardsContainer.offsetLeft;
+      scrollLeft = cardsContainer.scrollLeft;
+    });
+
+    cardsContainer.addEventListener('mouseleave', () => {
+      isDown = false;
+    });
+
+    cardsContainer.addEventListener('mouseup', () => {
+      isDown = false;
+    });
+
+    cardsContainer.addEventListener('mousemove', (e) => {
+      if (!isDown) return;
+      e.preventDefault();
+      const x = e.pageX - cardsContainer.offsetLeft;
+      const walk = (x - startX) * 2;
+      cardsContainer.scrollLeft = scrollLeft - walk;
+    });
+
+    // Колёсико мыши для горизонтального скролла
+    cardsContainer.addEventListener('wheel', (e) => {
+      if (e.deltaY !== 0) {
+        e.preventDefault();
+        cardsContainer.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    // Зацикливание скролла
+    cardsContainer.addEventListener('scroll', () => {
+      const maxScroll = cardsContainer.scrollWidth - cardsContainer.clientWidth;
+      if (cardsContainer.scrollLeft >= maxScroll - 10) {
+        cardsContainer.scrollLeft = 0;
+      } else if (cardsContainer.scrollLeft <= 10) {
+        cardsContainer.scrollLeft = maxScroll;
+      }
+    });
+
+    renderCards();
+
+    // ===== ВЯЗАНИЕ =====
+    const ctx = canvas.getContext('2d');
+    const finished = document.createElement('canvas');
+    const fctx = finished.getContext('2d');
+
+    let width = canvas.width = finished.width = window.innerWidth;
+    let height = canvas.height = finished.height = window.innerHeight;
 
     let patternData = [];
     let preRenderedCanvases = []; 
@@ -73,16 +363,11 @@
 
     let mode = 'loading';
     let currentIndex = 0;
-    let galleryOffsetY = 0;
-    let targetGalleryOffsetY = 0;
-    let wheelLock = false;
-
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
     let knittingFrameCount = 0;
 
-    // Геометрия текста и картины (пересчитывается при resize и startKnitting)
     let textColumnWidth = 0;
     let textPadding = 40;
     let leftX = 0;
@@ -103,7 +388,7 @@
     
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
-    const MIN_KNITTING_FRAMES = 180; // 3 секунды при 60fps
+    const MIN_KNITTING_FRAMES = 180;
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -199,14 +484,13 @@
       }
     }
 
-    // Пересчёт геометрии (текст по бокам, картина по центру)
     function recalcLayout() {
       textColumnWidth = Math.min(width * 0.25, 320);
       textPadding = 40;
       leftX = textPadding;
       rightX = width - textColumnWidth - textPadding;
       
-      const gap = 60; // зазор между текстом и картиной
+      const gap = 60;
       paintingLeft = leftX + textColumnWidth + gap;
       paintingRight = rightX - gap;
       paintingWidth = paintingRight - paintingLeft;
@@ -276,8 +560,6 @@
         patternData = results;
         recalcLayout();
         preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
-        mode = 'gallery';
-        requestAnimationFrame(draw);
       });
     }
 
@@ -325,13 +607,12 @@
       charsTypedSoFar = 0;
       
       const item = items[currentIndex];
-      const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.textLeft}`;
+      const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.year}\n\n${item.textLeft}`;
       const fullRightText = item.textRight;
 
       recalcLayout();
 
       let fontSize = currentFontSize;
-      // Если текст не влезает — уменьшаем шрифт
       const testLeft = getWrappedLines(fullLeftText, textColumnWidth, fontSize);
       const testRight = getWrappedLines(fullRightText, textColumnWidth, fontSize);
       const maxLines = Math.floor(height * 0.85 / (fontSize * 1.5));
@@ -375,221 +656,181 @@
       }
 
       playAudioFor(currentIndex);
-    }
 
-    function enterFullscreen() {
-      const el = document.documentElement;
-      if (!document.fullscreenElement) {
-        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-      }
+      // Показываем canvas, скрываем начальный экран
+      startScreen.style.display = 'none';
+      canvas.classList.add('active');
+      requestAnimationFrame(draw);
     }
 
     function exitToGallery() {
       currentAudio.pause();
       stitches = [];
-      mode = 'gallery';
-      galleryOffsetY = 0;
-      targetGalleryOffsetY = 0;
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
+      mode = 'loading';
+      canvas.classList.remove('active');
+      startScreen.style.display = 'flex';
     }
 
     function draw() {
+      if (mode === 'loading') return;
+
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
 
-      if (mode === 'gallery') {
-        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.15);
-        if (preRenderedCanvases[currentIndex]) {
-          ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
+      if (mode !== 'paused') {
+        frameCount++;
+        cx = lerp(cx, tcx, 0.1);
+
+        if (mode === 'knitting') {
+          knittingFrameCount++;
+          stitches = stitches.filter(s => s.alive);
+          
+          const paintingArrived = Math.abs(cx - tcx) < 5;
+          
+          if (stitches.length === 0 && knittingFrameCount > MIN_KNITTING_FRAMES && paintingArrived) {
+            mode = 'reading';
+            readingStartTime = performance.now();
+          }
+        } 
+        else if (mode === 'reading') {
+           const now = performance.now();
+           const elapsed = now - readingStartTime;
+
+           if (readingPhase === 'typing') {
+               const progress = Math.min(elapsed / TYPING_DURATION, 1);
+               charsTypedSoFar = Math.floor(progress * totalCharsToType);
+               
+               if (progress >= 1) {
+                   charsTypedSoFar = totalCharsToType;
+                   readingPhase = 'waiting';
+                   waitStartTime = now;
+               }
+           } else if (readingPhase === 'waiting') {
+               if (now - waitStartTime > WAIT_AFTER_TYPING) {
+                   tcx = -width;
+               }
+               if (cx < -width / 2) {
+                   exitToGallery();
+               }
+           }
         }
-      } else {
-        if (mode !== 'paused') {
-          frameCount++;
-          cx = lerp(cx, tcx, 0.1);
+      }
 
-          if (mode === 'knitting') {
-            knittingFrameCount++;
-            stitches = stitches.filter(s => s.alive);
-            
-            // Картина доплыла до центра
-            const paintingArrived = Math.abs(cx - tcx) < 5;
-            
-            // Переход к чтению только когда:
-            // 1. Все стежки долетели
-            // 2. Прошло минимум 3 секунды вязки
-            // 3. Картина доплыла до центра
-            if (stitches.length === 0 && knittingFrameCount > MIN_KNITTING_FRAMES && paintingArrived) {
-              mode = 'reading';
-              readingStartTime = performance.now();
-            }
-          } 
-          else if (mode === 'reading') {
-             const now = performance.now();
-             const elapsed = now - readingStartTime;
+      ctx.save();
+      ctx.translate(cx, height / 2);
+      if (preRenderedCanvases[currentIndex]) {
+          ctx.drawImage(finished, -width / 2, -height / 2);
+      }
+      
+      for (let s of stitches) {
+        if (frameCount * 6 > s.id) {
+          if (mode === 'knitting') s.move();
+          s.show();
+        }
+      }
+      ctx.restore();
 
-             if (readingPhase === 'typing') {
-                 const progress = Math.min(elapsed / TYPING_DURATION, 1);
-                 charsTypedSoFar = Math.floor(progress * totalCharsToType);
+      if (mode === 'reading' && leftLines.length > 0) {
+         const fontSize = currentFontSize;
+         ctx.font = `${fontSize}px 'Caveat', cursive`;
+         ctx.textBaseline = 'top';
+         ctx.fillStyle = '#FFFFFF';
+
+         const topY = height * 0.1;
+         const lineHeight = fontSize * 1.5;
+
+         let currentGlobalCharCount = 0;
+         let lastCursorX = leftX;
+         let lastCursorY = topY;
+         let isLeftFinished = false;
+
+         for (let i = 0; i < leftLines.length; i++) {
+             const line = leftLines[i];
+             const lineLen = line.length;
+             
+             let charsToShow = 0;
+             if (charsTypedSoFar > currentGlobalCharCount) {
+                 charsToShow = Math.min(lineLen, charsTypedSoFar - currentGlobalCharCount);
+             }
+             
+             if (charsToShow > 0) {
+                 const visiblePart = line.substring(0, charsToShow);
+                 ctx.fillText(visiblePart, leftX, topY + i * lineHeight);
+                 lastCursorX = leftX + ctx.measureText(visiblePart).width;
+                 lastCursorY = topY + i * lineHeight;
+             }
+             
+             currentGlobalCharCount += lineLen;
+         }
+         
+         if (charsTypedSoFar >= currentGlobalCharCount) {
+             isLeftFinished = true;
+         }
+
+         let lastRightCursorX = rightX;
+         let lastRightCursorY = topY;
+
+         if (isLeftFinished || charsTypedSoFar > currentGlobalCharCount) {
+             let rightCharsTyped = charsTypedSoFar - currentGlobalCharCount;
+             if (rightCharsTyped < 0) rightCharsTyped = 0;
+
+             let currentRightCharCount = 0;
+
+             for (let i = 0; i < rightLines.length; i++) {
+                 const line = rightLines[i];
+                 const lineLen = line.length;
                  
-                 if (progress >= 1) {
-                     charsTypedSoFar = totalCharsToType;
-                     readingPhase = 'waiting';
-                     waitStartTime = now;
+                 let charsToShow = 0;
+                 if (rightCharsTyped > currentRightCharCount) {
+                     charsToShow = Math.min(lineLen, rightCharsTyped - currentRightCharCount);
                  }
-             } else if (readingPhase === 'waiting') {
-                 if (now - waitStartTime > WAIT_AFTER_TYPING) {
-                     tcx = -width;
+                 
+                 if (charsToShow > 0) {
+                     const visiblePart = line.substring(0, charsToShow);
+                     ctx.fillText(visiblePart, rightX, topY + i * lineHeight);
+                     lastRightCursorX = rightX + ctx.measureText(visiblePart).width;
+                     lastRightCursorY = topY + i * lineHeight;
                  }
-                 if (cx < -width / 2) {
-                     startKnitting((currentIndex + 1) % items.length);
+                 
+                 currentRightCharCount += lineLen;
+             }
+         }
+         
+         if (readingPhase === 'typing' && frameCount % 60 < 30) {
+             const cursorHeight = fontSize * 1.2;
+             const cursorYOffset = -fontSize * 0.15;
+             
+             if (!isLeftFinished) {
+                 ctx.fillRect(lastCursorX + 2, lastCursorY + cursorYOffset, 3, cursorHeight);
+             } else {
+                 if (rightLines.length > 0) {
+                     ctx.fillRect(lastRightCursorX + 2, lastRightCursorY + cursorYOffset, 3, cursorHeight);
                  }
              }
-          }
-        }
-
-        // Отрисовка картины и стежков
-        ctx.save();
-        ctx.translate(cx, height / 2);
-        if (preRenderedCanvases[currentIndex]) {
-            ctx.drawImage(finished, -width / 2, -height / 2);
-        }
-        
-        for (let s of stitches) {
-          if (frameCount * 6 > s.id) {
-            if (mode === 'knitting') s.move();
-            s.show();
-          }
-        }
-        ctx.restore();
-
-        // Отрисовка текста (только в режиме чтения)
-        if (mode === 'reading' && leftLines.length > 0) {
-           const fontSize = currentFontSize;
-           ctx.font = `${fontSize}px 'Caveat', cursive`;
-           ctx.textBaseline = 'top';
-           ctx.fillStyle = '#FFFFFF';
-
-           const topY = height * 0.1;
-           const lineHeight = fontSize * 1.5;
-
-           // ЛЕВАЯ КОЛОНКА
-           let currentGlobalCharCount = 0;
-           let lastCursorX = leftX;
-           let lastCursorY = topY;
-           let isLeftFinished = false;
-
-           for (let i = 0; i < leftLines.length; i++) {
-               const line = leftLines[i];
-               const lineLen = line.length;
-               
-               let charsToShow = 0;
-               if (charsTypedSoFar > currentGlobalCharCount) {
-                   charsToShow = Math.min(lineLen, charsTypedSoFar - currentGlobalCharCount);
-               }
-               
-               if (charsToShow > 0) {
-                   const visiblePart = line.substring(0, charsToShow);
-                   ctx.fillText(visiblePart, leftX, topY + i * lineHeight);
-                   lastCursorX = leftX + ctx.measureText(visiblePart).width;
-                   lastCursorY = topY + i * lineHeight;
-               }
-               
-               currentGlobalCharCount += lineLen;
-           }
-           
-           if (charsTypedSoFar >= currentGlobalCharCount) {
-               isLeftFinished = true;
-           }
-
-           // ПРАВАЯ КОЛОНКА
-           let lastRightCursorX = rightX;
-           let lastRightCursorY = topY;
-
-           if (isLeftFinished || charsTypedSoFar > currentGlobalCharCount) {
-               let rightCharsTyped = charsTypedSoFar - currentGlobalCharCount;
-               if (rightCharsTyped < 0) rightCharsTyped = 0;
-
-               let currentRightCharCount = 0;
-
-               for (let i = 0; i < rightLines.length; i++) {
-                   const line = rightLines[i];
-                   const lineLen = line.length;
-                   
-                   let charsToShow = 0;
-                   if (rightCharsTyped > currentRightCharCount) {
-                       charsToShow = Math.min(lineLen, rightCharsTyped - currentRightCharCount);
-                   }
-                   
-                   if (charsToShow > 0) {
-                       const visiblePart = line.substring(0, charsToShow);
-                       ctx.fillText(visiblePart, rightX, topY + i * lineHeight);
-                       lastRightCursorX = rightX + ctx.measureText(visiblePart).width;
-                       lastRightCursorY = topY + i * lineHeight;
-                   }
-                   
-                   currentRightCharCount += lineLen;
-               }
-           }
-           
-           // ОДИН КУРСОР (сначала слева, потом справа)
-           if (readingPhase === 'typing' && frameCount % 60 < 30) {
-               const cursorHeight = fontSize * 1.2;
-               const cursorYOffset = -fontSize * 0.15;
-               
-               if (!isLeftFinished) {
-                   ctx.fillRect(lastCursorX + 2, lastCursorY + cursorYOffset, 3, cursorHeight);
-               } else {
-                   if (rightLines.length > 0) {
-                       ctx.fillRect(lastRightCursorX + 2, lastRightCursorY + cursorYOffset, 3, cursorHeight);
-                   }
-               }
-           }
-        }
+         }
       }
-      requestAnimationFrame(draw);
+
+      if (mode !== 'loading') {
+        requestAnimationFrame(draw);
+      }
     }
-
-    window.addEventListener('wheel', (event) => {
-      event.preventDefault();
-      if (mode !== 'gallery' || wheelLock) return;
-      wheelLock = true;
-      setTimeout(() => { wheelLock = false; }, 250);
-      if (event.deltaY > 0) {
-        currentIndex = (currentIndex + 1) % items.length;
-        galleryOffsetY = height * 0.25;
-      } else {
-        currentIndex = (currentIndex - 1 + items.length) % items.length;
-        galleryOffsetY = -height * 0.25;
-      }
-      targetGalleryOffsetY = 0;
-    }, { passive: false });
 
     window.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       
-      if (mode === 'gallery') {
-        enterFullscreen();
-        startKnitting(currentIndex);
-      } else if (mode === 'paused') {
-        mode = (readingPhase !== 'typing') ? 'reading' : 'knitting';
-        if (mode === 'knitting') currentAudio.play().catch(() => {});
-      } else if (mode === 'knitting' || mode === 'reading') {
-        mode = 'paused';
-        currentAudio.pause();
+      if (mode === 'knitting' || mode === 'reading') {
+        if (mode === 'paused') {
+          mode = (readingPhase !== 'typing') ? 'reading' : 'knitting';
+          if (mode === 'knitting') currentAudio.play().catch(() => {});
+        } else {
+          mode = 'paused';
+          currentAudio.pause();
+        }
       }
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && mode !== 'gallery') {
-        exitToGallery();
-      }
-    });
-
-    document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement && mode !== 'gallery') {
+      if (e.key === 'Escape' && mode !== 'loading') {
         exitToGallery();
       }
     });
@@ -600,16 +841,6 @@
       if (patternData.length > 0) {
         recalcLayout();
         preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
-      }
-      if (mode === 'knitting' || mode === 'reading') {
-        tcx = width / 2;
-        cx = width / 2;
-        // Перезапускаем текущую сцену с новыми размерами
-        startKnitting(currentIndex);
-        mode = 'reading';
-        readingStartTime = performance.now();
-        readingPhase = 'typing';
-        charsTypedSoFar = totalCharsToType;
       }
     });
 
