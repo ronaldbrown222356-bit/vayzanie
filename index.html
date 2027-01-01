@@ -209,7 +209,7 @@
       ctx.drawImage(finished, -width / 2, -height / 2);
 
       for (let s of stitches) {
-        if (frameCount * 8 > s.id) {
+        if (frameCount * 6 > s.id) {
           s.move();
           s.show();
         }
