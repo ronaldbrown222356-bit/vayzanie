@@ -3,39 +3,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Вязание — генеративная вышивка</title>
+    <title>Вязание</title>
     <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
             width: 100%; height: 100%;
             overflow: hidden;
-            background-color: #000;
-            user-select: none; /* Чтобы текст не выделялся при кликах */
+            background: #000;
+            user-select: none;
         }
-        
-        /* Канвас для картин */
         #canvas {
             display: block;
-            position: absolute;
+            position: fixed;
             top: 0; left: 0;
+            width: 100%; height: 100%;
             z-index: 1;
         }
-
-        /* Экран для текста */
         #textScreen {
             position: fixed;
             top: 0; left: 0;
             width: 100%; height: 100%;
             background: #000;
-            display: none; /* Скрыт по умолчанию */
+            display: none;
             align-items: center;
             justify-content: center;
             z-index: 10;
             padding: 6vh 8vw;
         }
         #textScreen.active { display: flex; }
-
         #handwrittenText {
             font-family: 'Dancing Script', cursive;
             color: #fff;
@@ -48,8 +44,6 @@
             white-space: pre-wrap;
             word-wrap: break-word;
         }
-
-        /* Курсор пера */
         .cursor {
             display: inline-block;
             width: 2px;
@@ -60,8 +54,6 @@
             animation: blink 0.7s infinite;
         }
         @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
-
-        /* Эффект появления буквы (чернила) */
         .letter {
             display: inline;
             opacity: 0;
@@ -72,40 +64,12 @@
             60%  { opacity: 1; transform: scale(1.08); filter: blur(0); }
             100% { opacity: 1; transform: scale(1); filter: blur(0); }
         }
-
-        /* Стартовый оверлей (нужен для разрешения аудио браузером) */
-        #startOverlay {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: #000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 200;
-            cursor: pointer;
-        }
-        #startOverlay span {
-            color: #fff;
-            font-family: 'Dancing Script', cursive;
-            font-size: 2em;
-            opacity: 0.8;
-            animation: pulse 2s infinite;
-        }
-        @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
     </style>
 </head>
 <body>
-
     <canvas id="canvas"></canvas>
-
     <div id="textScreen">
         <div id="handwrittenText"></div>
-    </div>
-
-    <!-- Оверлей для первого клика (чтобы включить звук) -->
-    <div id="startOverlay">
-        <span>Click to Start</span>
     </div>
 
     <script>
@@ -113,120 +77,117 @@
         const ctx = canvas.getContext('2d');
         const textScreen = document.getElementById('textScreen');
         const textElement = document.getElementById('handwrittenText');
-        const startOverlay = document.getElementById('startOverlay');
 
         let width, height;
         const totalScenes = 3;
         let images = [];
         let texts = [];
         let audios = [];
+        let resourcesLoaded = false;
 
-        // Тексты по умолчанию (если файлы не загрузятся)
         const defaultTexts = [
             "Every stitch tells a story, every thread holds a memory woven through time...",
             "In the quiet rhythm of the needle, we find peace and the beauty of creation...",
             "The pattern emerges slowly, like life itself, one moment at a time..."
         ];
 
-        // --- СОСТОЯНИЯ ---
         const STATE = {
-            GALLERY: 'gallery',   // Просмотр картин
-            KNITTING: 'knitting', // Процесс вязания
-            WRITING: 'writing',   // Написание текста
-            PAUSED: 'paused'      // Пауза
+            GALLERY: 'gallery',
+            KNITTING: 'knitting',
+            WRITING: 'writing',
+            PAUSED: 'paused'
         };
 
         let state = STATE.GALLERY;
         let previousState = null;
 
-        // Переменные галереи
+        // Галерея
         let galleryScene = 0;
-        let galleryOffset = 0;       // Текущее смещение (0..1)
-        let galleryTarget = 0;       // Куда стремимся
+        let galleryOffset = 0;
+        let galleryTarget = 0;
         let animFrameGallery = null;
 
-        // Переменные вязания
+        // Вязание
         let knitScene = 0;
         let knitProgress = 0;
         let knitStart = 0;
         let knitDuration = 7000;
         let animFrameKnit = null;
 
-        // Переменные текста
+        // Текст
         let writeScene = 0;
         let charIndex = 0;
         let writeTimeout = null;
 
-        // --- ИНИЦИАЛИЗАЦИЯ ---
         function resize() {
             width = canvas.width = window.innerWidth;
             height = canvas.height = window.innerHeight;
-            if (state === STATE.GALLERY) drawGallery();
+            if (state === STATE.GALLERY && resourcesLoaded) drawGallery();
         }
         window.addEventListener('resize', resize);
         resize();
 
         async function loadResources() {
-            // Загрузка картинок
             for (let i = 1; i <= 3; i++) {
                 const img = new Image();
                 img.src = `pattern${i}.jpg`;
-                await new Promise(r => { img.onload = r; img.onerror = r; }); // Ждем загрузки
+                await new Promise(r => { img.onload = r; img.onerror = r; });
                 images.push(img);
             }
-            // Загрузка текстов
             for (let i = 1; i <= 3; i++) {
                 try {
                     const res = await fetch(`${i}.txt`);
                     texts.push(res.ok ? (await res.text()).trim() : defaultTexts[i-1]);
                 } catch { texts.push(defaultTexts[i-1]); }
             }
-            // Подготовка аудио
             for (let i = 1; i <= 3; i++) {
                 const a = new Audio(`music${i}.mp3`);
                 a.preload = 'auto';
                 audios.push(a);
             }
+            resourcesLoaded = true;
+            drawGallery();
         }
 
-        // --- ОТРИСОВКА ГАЛЕРЕИ ---
         function drawImageFull(image, yShift = 0, alpha = 1) {
             ctx.save();
             ctx.globalAlpha = alpha;
             const ratio = image.width / image.height;
-            let w = width, h = width / ratio;
-            if (h < height) { h = height; w = height * ratio; }
+            let w, h;
+            if (width / height > ratio) {
+                h = height;
+                w = height * ratio;
+            } else {
+                w = width;
+                h = width / ratio;
+            }
             const x = (width - w) / 2;
-            ctx.drawImage(image, x, yShift + (height - h)/2, w, h);
+            const y = yShift + (height - h) / 2;
+            ctx.drawImage(image, x, y, w, h);
             ctx.restore();
         }
 
         function drawGallery() {
             ctx.clearRect(0, 0, width, height);
-            
-            // Интерполяция движения
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, width, height);
+
             const diff = galleryTarget - galleryOffset;
             if (Math.abs(diff) > 0.001) {
-                galleryOffset += diff * 0.1; // Плавность
+                galleryOffset += diff * 0.1;
             } else {
                 galleryOffset = galleryTarget;
-                // Если доехали до конца перехода
                 if (galleryOffset >= 0.99) {
                     galleryScene = (galleryScene + 1) % totalScenes;
                     galleryOffset = 0;
                     galleryTarget = 0;
-                } else if (galleryOffset <= 0.01 && galleryTarget === 0) {
-                    // Стоим на месте
                 }
             }
 
-            // Рисуем текущую и следующую
             const currImg = images[galleryScene];
             const nextImg = images[(galleryScene + 1) % totalScenes];
 
-            // Текущая уходит вверх
             drawImageFull(currImg, -galleryOffset * height, 1 - galleryOffset * 0.5);
-            // Следующая приходит снизу
             drawImageFull(nextImg, height - (1 - galleryOffset) * height, galleryOffset);
 
             if (state === STATE.GALLERY) {
@@ -234,16 +195,14 @@
             }
         }
 
-        // --- ВЯЗАНИЕ ---
         function startKnitting(sceneIndex) {
             state = STATE.KNITTING;
             knitScene = sceneIndex;
             knitProgress = 0;
             knitStart = performance.now();
-            
+
             textScreen.classList.remove('active');
-            
-            // Аудио
+
             audios.forEach(a => { a.pause(); a.currentTime = 0; });
             try { audios[knitScene].play(); } catch(e){}
 
@@ -256,49 +215,54 @@
             const now = performance.now();
             const elapsed = now - knitStart;
             knitProgress = Math.min(elapsed / knitDuration, 1);
-            
-            // Easing (разгон-торможение)
+
             const p = knitProgress;
             const ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
 
             ctx.clearRect(0, 0, width, height);
-            
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, width, height);
+
             const img = images[knitScene];
-            const drawH = height * ease;
-            const srcH = img.height * ease;
-            
-            // Центрирование по ширине
             const ratio = img.width / img.height;
-            let drawW = width, dX = 0;
-            if (width/height > ratio) { drawW = height*ratio; dX = (width-drawW)/2; }
+            let drawW, drawH, dX, dY;
 
-            ctx.drawImage(img, 0, 0, img.width, srcH, dX, 0, drawW, drawH);
+            if (width / height > ratio) {
+                drawH = height * ease;
+                drawW = drawH * ratio;
+            } else {
+                drawW = width;
+                drawH = (width / ratio) * ease;
+            }
+            dX = (width - drawW) / 2;
+            dY = 0;
 
-            // Линия нити
+            const srcH = img.height * ease;
+            ctx.drawImage(img, 0, 0, img.width, srcH, dX, dY, drawW, drawH);
+
             if (knitProgress < 1) {
                 ctx.beginPath();
-                ctx.moveTo(0, drawH);
-                ctx.lineTo(width, drawH);
-                ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                ctx.moveTo(0, dY + drawH);
+                ctx.lineTo(width, dY + drawH);
+                ctx.strokeStyle = 'rgba(255,255,255,0.6)';
                 ctx.lineWidth = 2;
+                ctx.shadowColor = '#fff';
+                ctx.shadowBlur = 6;
                 ctx.stroke();
+                ctx.shadowBlur = 0;
             }
 
             if (knitProgress < 1) {
                 animFrameKnit = requestAnimationFrame(loopKnitting);
             } else {
-                // Вязание закончено -> Текст
                 setTimeout(() => startWriting(knitScene), 500);
             }
         }
 
-        // --- ТЕКСТ ---
         function fitText(text) {
-            // Подбор размера шрифта, чтобы влезло на экран
             let size = Math.min(width * 0.06, 80);
             textElement.style.fontSize = size + 'px';
-            
-            // Тестовый элемент
+
             const div = document.createElement('div');
             div.style.cssText = `position:absolute; visibility:hidden; font-family:'Dancing Script'; line-height:1.7; max-width:${width*0.85}px; white-space:pre-wrap;`;
             div.textContent = text;
@@ -317,21 +281,21 @@
             writeScene = sceneIndex;
             charIndex = 0;
             textElement.innerHTML = '';
-            
+
             const size = fitText(texts[sceneIndex]);
             textElement.style.fontSize = size + 'px';
-            
+
             const cursor = document.createElement('span');
             cursor.className = 'cursor';
             textElement.appendChild(cursor);
-            
+
             textScreen.classList.add('active');
             typeNextChar();
         }
 
         function typeNextChar() {
             if (state !== STATE.WRITING) return;
-            
+
             const txt = texts[writeScene];
             const cursor = textElement.querySelector('.cursor');
 
@@ -343,14 +307,12 @@
                 textElement.insertBefore(span, cursor);
                 charIndex++;
 
-                // Скорость печати (случайная + паузы на знаках)
                 let delay = 50 + Math.random() * 40;
                 if ('.,!?;'.includes(ch)) delay += 200;
                 if (ch === '\n') delay += 300;
 
                 writeTimeout = setTimeout(typeNextChar, delay);
             } else {
-                // Текст написан -> Ждем 3 сек -> Следующая сцена
                 writeTimeout = setTimeout(() => {
                     textScreen.classList.remove('active');
                     const next = (writeScene + 1) % totalScenes;
@@ -359,22 +321,15 @@
             }
         }
 
-        // --- УПРАВЛЕНИЕ ---
-
-        // Колесико (только в галерее)
         window.addEventListener('wheel', (e) => {
             if (state !== STATE.GALLERY) return;
             e.preventDefault();
-            // Двигаем target, offset догонит сам в drawGallery
-            galleryTarget += e.deltaY > 0 ? 1 : -1; 
-            // Ограничиваем, чтобы не улететь слишком далеко за один скролл
+            galleryTarget += e.deltaY > 0 ? 1 : -1;
             galleryTarget = Math.max(0, Math.min(galleryTarget, 1));
         }, { passive: false });
 
-        // Клик (Старт / Пауза / Resume)
         function handleInteraction() {
             if (state === STATE.GALLERY) {
-                // Клик в галерее запускает вязание текущей картины
                 startKnitting(galleryScene);
             } else if (state === STATE.PAUSED) {
                 resume();
@@ -383,14 +338,8 @@
             }
         }
 
-        // Слушаем клик везде
-        document.addEventListener('click', (e) => {
-            // Игнорируем клик по стартовому оверлею (там свой обработчик)
-            if (e.target.closest('#startOverlay')) return;
-            handleInteraction();
-        });
+        document.addEventListener('click', handleInteraction);
 
-        // ESC -> Галерея
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') goToGallery();
         });
@@ -398,11 +347,7 @@
         function pause() {
             previousState = state;
             state = STATE.PAUSED;
-            
-            // Стоп музыка
             audios.forEach(a => a.pause());
-            
-            // Сохраняем прогресс
             if (previousState === STATE.KNITTING) {
                 cancelAnimationFrame(animFrameKnit);
             } else if (previousState === STATE.WRITING) {
@@ -412,14 +357,12 @@
 
         function resume() {
             state = previousState;
-            // Возобновляем музыку
-            try { 
+            try {
                 if (state === STATE.KNITTING) audios[knitScene].play();
                 if (state === STATE.WRITING) audios[writeScene].play();
             } catch(e){}
 
             if (state === STATE.KNITTING) {
-                // Корректируем время старта, чтобы не было скачка
                 knitStart = performance.now() - (knitProgress * knitDuration);
                 loopKnitting();
             } else if (state === STATE.WRITING) {
@@ -428,30 +371,19 @@
         }
 
         function goToGallery() {
-            // Сброс всего
             if (animFrameKnit) cancelAnimationFrame(animFrameKnit);
             if (writeTimeout) clearTimeout(writeTimeout);
             audios.forEach(a => { a.pause(); a.currentTime = 0; });
-            
+
             state = STATE.GALLERY;
             textScreen.classList.remove('active');
-            
-            // Сброс галереи на текущую сцену (без смещения)
-            // Если мы пришли из вязания, galleryScene уже равен knitScene
             galleryOffset = 0;
             galleryTarget = 0;
-            
-            drawGallery(); // Запуск цикла отрисовки галереи
+            drawGallery();
         }
 
-        // --- ЗАПУСК ---
-        startOverlay.addEventListener('click', async () => {
-            startOverlay.style.display = 'none';
-            await loadResources();
-            // Сразу рисуем галерею
-            drawGallery();
-        });
-
+        // Загрузка и сразу показ картины
+        loadResources();
     </script>
 </body>
 </html>
