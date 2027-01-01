@@ -11,12 +11,12 @@
             width: 100%; height: 100%;
             overflow: hidden;
             background-color: #000;
+            font-family: 'Dancing Script', cursive;
         }
         #canvas {
             display: block;
             position: absolute;
             top: 0; left: 0;
-            will-change: transform, opacity;
         }
 
         /* Чёрный экран для текста */
@@ -30,6 +30,7 @@
             justify-content: center;
             z-index: 10;
             padding: 6vh 8vw;
+            cursor: pointer;
         }
         #textScreen.active { display: flex; }
 
@@ -74,6 +75,61 @@
             100% { opacity: 1; transform: scale(1); filter: blur(0); }
         }
 
+        /* Оверлей паузы */
+        #pauseOverlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            pointer-events: none;
+        }
+        #pauseOverlay.active { display: flex; }
+        #pauseOverlay .pauseText {
+            color: #fff;
+            font-family: 'Dancing Script', cursive;
+            font-size: 4em;
+            letter-spacing: 0.3em;
+            text-shadow: 0 0 20px rgba(255,255,255,0.6);
+            animation: pausePulse 1.5s infinite;
+        }
+        @keyframes pausePulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        /* Подсказки в галерее */
+        #galleryHint {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.7);
+            font-family: 'Dancing Script', cursive;
+            font-size: 1.3em;
+            text-align: center;
+            z-index: 20;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8);
+            transition: opacity 0.5s;
+        }
+        #galleryHint.hidden { opacity: 0; }
+
+        /* Индикатор сцены в галерее */
+        #sceneIndicator {
+            position: fixed;
+            top: 20px;
+            right: 25px;
+            color: rgba(255,255,255,0.6);
+            font-family: 'Dancing Script', cursive;
+            font-size: 1.1em;
+            z-index: 20;
+            pointer-events: none;
+        }
+
         #startOverlay {
             position: fixed;
             top: 0; left: 0;
@@ -113,19 +169,30 @@
         <div id="handwrittenText"></div>
     </div>
 
+    <div id="pauseOverlay">
+        <div class="pauseText">PAUSED</div>
+    </div>
+
+    <div id="galleryHint">
+        Click to knit &nbsp;•&nbsp; Scroll to browse &nbsp;•&nbsp; ESC for gallery
+    </div>
+
+    <div id="sceneIndicator"></div>
+
     <script>
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         const textScreen = document.getElementById('textScreen');
         const textElement = document.getElementById('handwrittenText');
+        const pauseOverlay = document.getElementById('pauseOverlay');
+        const galleryHint = document.getElementById('galleryHint');
+        const sceneIndicator = document.getElementById('sceneIndicator');
 
         let width, height;
-        let currentScene = 0;
         const totalScenes = 3;
         let images = [];
         let texts = [];
         let audios = [];
-        let animFrameId = null;
 
         const defaultTexts = [
             "Every stitch tells a story, every thread holds a memory woven through time...",
@@ -133,14 +200,45 @@
             "The pattern emerges slowly, like life itself, one moment at a time..."
         ];
 
+        // ===== СОСТОЯНИЯ =====
+        const STATE = {
+            GALLERY: 'gallery',
+            KNITTING: 'knitting',
+            WRITING: 'writing',
+            PAUSED: 'paused'
+        };
+
+        let state = STATE.GALLERY;
+        let previousState = null;
+
+        // Галерея
+        let galleryScene = 0;
+        let galleryOffset = 0;          // текущий float-сдвиг (0..1)
+        let galleryTargetOffset = 0;    // целевой сдвиг
+        let galleryAnimating = false;
+
+        // Вязание
+        let knittingScene = 0;
+        let knittingProgress = 0;
+        let knittingStartTime = 0;
+        let knittingDuration = 7000;
+        let knittingAnimId = null;
+
+        // Текст
+        let writingScene = 0;
+        let textCharIndex = 0;
+        let textWriteTimeout = null;
+
+        // ===== РЕСАЙЗ =====
         function resize() {
             width = canvas.width = window.innerWidth;
             height = canvas.height = window.innerHeight;
+            if (state === STATE.GALLERY) drawGallery();
         }
         window.addEventListener('resize', resize);
         resize();
 
-        // ===== ЗАГРУЗКА РЕСУРСОВ =====
+        // ===== ЗАГРУЗКА =====
         async function loadResources() {
             const imageNames = ['pattern1.jpg', 'pattern2.jpg', 'pattern3.jpg'];
             const textFiles  = ['1.txt', '2.txt', '3.txt'];
@@ -168,102 +266,157 @@
             }
         }
 
-        // ===== ВЯЗАНИЕ КАРТИНЫ =====
-        function animateKnitting(image, callback) {
-            const duration = 7000;
-            const startTime = performance.now();
+        // ===== ОТРИСОВКА ОДНОЙ КАРТИНЫ =====
+        function drawImageAt(image, offsetY, alpha = 1) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const imgRatio = image.width / image.height;
+            const canvasRatio = width / height;
+            let drawWidth, drawX;
+            if (imgRatio > canvasRatio) {
+                drawWidth = width; drawX = 0;
+            } else {
+                drawWidth = height * imgRatio;
+                drawX = (width - drawWidth) / 2;
+            }
+            ctx.drawImage(image, drawX, offsetY, drawWidth, height);
+            ctx.restore();
+        }
 
-            function draw(now) {
-                const elapsed = now - startTime;
-                const progress = Math.min(elapsed / duration, 1);
-                const eased = progress < 0.5
-                    ? 2 * progress * progress
-                    : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+        // ===== ГАЛЕРЕЯ =====
+        function drawGallery() {
+            ctx.clearRect(0, 0, width, height);
+            const current = images[galleryScene];
+            const next = images[(galleryScene + 1) % totalScenes];
 
-                ctx.clearRect(0, 0, width, height);
+            // Текущая картина уходит вверх на galleryOffset * height
+            drawImageAt(current, -galleryOffset * height, 1 - galleryOffset * 0.3);
+            // Следующая приходит снизу
+            drawImageAt(next, height - (1 - galleryOffset) * height, galleryOffset);
 
-                const imgRatio = image.width / image.height;
-                const canvasRatio = width / height;
-                let drawWidth, drawX;
-                if (imgRatio > canvasRatio) {
-                    drawWidth = width; drawX = 0;
-                } else {
-                    drawWidth = height * imgRatio;
-                    drawX = (width - drawWidth) / 2;
-                }
+            sceneIndicator.textContent = `${galleryScene + 1} / ${totalScenes}`;
+        }
 
-                const drawHeight = height * eased;
-                const srcHeight  = image.height * eased;
+        function galleryLoop() {
+            if (state !== STATE.GALLERY) return;
 
-                ctx.drawImage(
-                    image,
-                    0, 0, image.width, srcHeight,
-                    drawX, 0, drawWidth, drawHeight
-                );
+            // Плавная интерполяция к целевому offset
+            const diff = galleryTargetOffset - galleryOffset;
+            if (Math.abs(diff) > 0.001) {
+                galleryOffset += diff * 0.12;
+                galleryAnimating = true;
+            } else {
+                galleryOffset = galleryTargetOffset;
+                galleryAnimating = false;
 
-                if (progress < 1) {
-                    ctx.save();
-                    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-                    ctx.lineWidth = 1.5;
-                    ctx.shadowColor = '#fff';
-                    ctx.shadowBlur = 6;
-                    ctx.beginPath();
-                    ctx.moveTo(0, drawHeight);
-                    ctx.lineTo(width, drawHeight);
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                if (progress < 1) {
-                    animFrameId = requestAnimationFrame(draw);
-                } else {
-                    callback();
+                // Если достигли конца — переключаем сцену
+                if (galleryOffset >= 0.999) {
+                    galleryScene = (galleryScene + 1) % totalScenes;
+                    galleryOffset = 0;
+                    galleryTargetOffset = 0;
+                } else if (galleryOffset <= 0.001 && galleryTargetOffset === 0) {
+                    // Нормальное состояние
                 }
             }
-            animFrameId = requestAnimationFrame(draw);
+
+            drawGallery();
+            requestAnimationFrame(galleryLoop);
         }
 
-        // ===== ПАУЗА 3 СЕКУНДЫ =====
-        function wait(ms, callback) {
-            setTimeout(callback, ms);
+        // ===== КОЛЁСИКО МЫШИ =====
+        window.addEventListener('wheel', (e) => {
+            if (state !== STATE.GALLERY) return;
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 1 : -1;
+            galleryTargetOffset += delta * 0.35;
+            galleryTargetOffset = Math.max(0, Math.min(1, galleryTargetOffset));
+        }, { passive: false });
+
+        // ===== ВЯЗАНИЕ =====
+        function startKnitting(scene) {
+            state = STATE.KNITTING;
+            knittingScene = scene;
+            knittingProgress = 0;
+            knittingStartTime = performance.now();
+
+            textScreen.classList.remove('active');
+            pauseOverlay.classList.remove('active');
+            galleryHint.classList.add('hidden');
+
+            // Остановить все треки, запустить нужный
+            audios.forEach(a => { a.pause(); a.currentTime = 0; });
+            try {
+                audios[scene].currentTime = 0;
+                audios[scene].play();
+            } catch (e) { console.warn('Audio:', e); }
+
+            animateKnitting();
         }
 
-        // ===== УХОД ВВЕРХ =====
-        function slideUp(callback) {
-            const duration = 1800;
-            const startTime = performance.now();
+        function animateKnitting() {
+            if (state !== STATE.KNITTING) return;
 
-            function slide(now) {
-                const elapsed = now - startTime;
-                const p = Math.min(elapsed / duration, 1);
-                const eased = 1 - Math.pow(1 - p, 3);
+            const now = performance.now();
+            const elapsed = now - knittingStartTime;
+            knittingProgress = Math.min(elapsed / knittingDuration, 1);
 
-                canvas.style.transform = `translateY(${-eased * height * 1.1}px)`;
-                canvas.style.opacity = String(1 - eased * 0.5);
+            const eased = knittingProgress < 0.5
+                ? 2 * knittingProgress * knittingProgress
+                : 1 - Math.pow(-2 * knittingProgress + 2, 2) / 2;
 
-                if (p < 1) {
-                    requestAnimationFrame(slide);
-                } else {
-                    canvas.style.transform = '';
-                    canvas.style.opacity = '1';
-                    ctx.clearRect(0, 0, width, height);
-                    callback();
-                }
+            ctx.clearRect(0, 0, width, height);
+
+            const image = images[knittingScene];
+            const imgRatio = image.width / image.height;
+            const canvasRatio = width / height;
+            let drawWidth, drawX;
+            if (imgRatio > canvasRatio) {
+                drawWidth = width; drawX = 0;
+            } else {
+                drawWidth = height * imgRatio;
+                drawX = (width - drawWidth) / 2;
             }
-            requestAnimationFrame(slide);
+
+            const drawHeight = height * eased;
+            const srcHeight  = image.height * eased;
+
+            ctx.drawImage(
+                image,
+                0, 0, image.width, srcHeight,
+                drawX, 0, drawWidth, drawHeight
+            );
+
+            // Нить на границе
+            if (knittingProgress < 1) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+                ctx.lineWidth = 1.5;
+                ctx.shadowColor = '#fff';
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                ctx.moveTo(0, drawHeight);
+                ctx.lineTo(width, drawHeight);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            if (knittingProgress < 1) {
+                knittingAnimId = requestAnimationFrame(animateKnitting);
+            } else {
+                // Вязание завершено — переход к тексту
+                setTimeout(() => startWriting(knittingScene), 300);
+            }
         }
 
-        // ===== ПОДБОР РАЗМЕРА ШРИФТА ЧТОБЫ ВЛЕЗЛО НА 1 СТРАНИЦУ =====
+        // ===== ТЕКСТ =====
         function fitFontSize(text) {
             const maxW = window.innerWidth * 0.84;
             const maxH = window.innerHeight * 0.88;
 
-            // Начинаем с большого размера и уменьшаем
             let size = Math.min(window.innerWidth * 0.055, 72);
             textElement.style.fontSize = size + 'px';
             textElement.style.lineHeight = '1.7';
 
-            // Измеряем
             const measure = document.createElement('div');
             measure.style.cssText = `
                 position: absolute;
@@ -287,80 +440,165 @@
             return size;
         }
 
-        // ===== НАПИСАНИЕ ТЕКСТА ПЕРОМ =====
-        function writeText(text, callback) {
+        function startWriting(scene) {
+            state = STATE.WRITING;
+            writingScene = scene;
+            textCharIndex = 0;
+
             textElement.innerHTML = '';
-            const fontSize = fitFontSize(text);
+            const fontSize = fitFontSize(texts[scene]);
             textElement.style.fontSize = fontSize + 'px';
 
             const cursor = document.createElement('span');
             cursor.className = 'cursor';
             textElement.appendChild(cursor);
 
-            let i = 0;
-            function writeChar() {
-                if (i < text.length) {
-                    const ch = text[i];
-                    const span = document.createElement('span');
-                    span.className = 'letter';
-                    span.textContent = ch === ' ' ? '\u00A0' : ch;
-                    textElement.insertBefore(span, cursor);
-                    i++;
+            textScreen.classList.add('active');
 
-                    let delay;
-                    if (ch === ' ') delay = 40;
-                    else if (ch === '.' || ch === ',' || ch === '!' || ch === '?' || ch === ';') delay = 250;
-                    else if (ch === '\n') delay = 200;
-                    else if (ch === '-') delay = 150;
-                    else delay = 55 + Math.random() * 50;
-
-                    setTimeout(writeChar, delay);
-                } else {
-                    // Текст написан — ждём немного и переходим дальше
-                    setTimeout(() => {
-                        if (cursor.parentNode) cursor.remove();
-                        callback();
-                    }, 2000);
-                }
-            }
-            setTimeout(writeChar, 500);
+            writeNextChar();
         }
 
-        // ===== ПОСЛЕДОВАТЕЛЬНОСТЬ СЦЕНЫ =====
-        function runScene() {
-            if (currentScene >= totalScenes) currentScene = 0;
+        function writeNextChar() {
+            if (state !== STATE.WRITING) return;
 
-            // Сброс предыдущего аудио
+            const text = texts[writingScene];
+            const cursor = textElement.querySelector('.cursor');
+
+            if (textCharIndex < text.length) {
+                const ch = text[textCharIndex];
+                const span = document.createElement('span');
+                span.className = 'letter';
+                span.textContent = ch === ' ' ? '\u00A0' : ch;
+                textElement.insertBefore(span, cursor);
+                textCharIndex++;
+
+                let delay;
+                if (ch === ' ') delay = 40;
+                else if (ch === '.' || ch === ',' || ch === '!' || ch === '?' || ch === ';') delay = 250;
+                else if (ch === '\n') delay = 200;
+                else if (ch === '-') delay = 150;
+                else delay = 55 + Math.random() * 50;
+
+                textWriteTimeout = setTimeout(writeNextChar, delay);
+            } else {
+                // Текст написан — через 3 секунды следующая сцена
+                textWriteTimeout = setTimeout(() => {
+                    if (cursor.parentNode) cursor.remove();
+                    textScreen.classList.remove('active');
+                    const nextScene = (writingScene + 1) % totalScenes;
+                    startKnitting(nextScene);
+                }, 3000);
+            }
+        }
+
+        // ===== ПАУЗА / ВОЗОБНОВЛЕНИЕ =====
+        let pauseData = {};
+
+        function pause() {
+            if (state !== STATE.KNITTING && state !== STATE.WRITING) return;
+
+            previousState = state;
+            state = STATE.PAUSED;
+
+            // Остановить музыку
+            audios.forEach(a => a.pause());
+
+            // Сохранить данные
+            if (previousState === STATE.KNITTING) {
+                pauseData.knittingProgress = knittingProgress;
+                pauseData.knittingScene = knittingScene;
+                if (knittingAnimId) cancelAnimationFrame(knittingAnimId);
+            } else if (previousState === STATE.WRITING) {
+                pauseData.textCharIndex = textCharIndex;
+                pauseData.writingScene = writingScene;
+                if (textWriteTimeout) clearTimeout(textWriteTimeout);
+            }
+
+            pauseOverlay.classList.add('active');
+        }
+
+        function resume() {
+            if (state !== STATE.PAUSED) return;
+
+            state = previousState;
+            pauseOverlay.classList.remove('active');
+
+            // Возобновить музыку
+            try {
+                if (previousState === STATE.KNITTING) {
+                    audios[pauseData.knittingScene].play();
+                } else if (previousState === STATE.WRITING) {
+                    audios[pauseData.writingScene].play();
+                }
+            } catch (e) {}
+
+            if (previousState === STATE.KNITTING) {
+                knittingScene = pauseData.knittingScene;
+                // Пересчитать startTime так, чтобы прогресс сохранился
+                knittingStartTime = performance.now() - (pauseData.knittingProgress * knittingDuration);
+                animateKnitting();
+            } else if (previousState === STATE.WRITING) {
+                writingScene = pauseData.writingScene;
+                textCharIndex = pauseData.textCharIndex;
+                writeNextChar();
+            }
+        }
+
+        // ===== КЛИК =====
+        function handleClick() {
+            if (state === STATE.GALLERY) {
+                // Запуск вязания текущей картины галереи
+                startKnitting(galleryScene);
+            } else if (state === STATE.KNITTING || state === STATE.WRITING) {
+                pause();
+            } else if (state === STATE.PAUSED) {
+                resume();
+            }
+        }
+
+        canvas.addEventListener('click', handleClick);
+        textScreen.addEventListener('click', handleClick);
+        pauseOverlay.addEventListener('click', () => {
+            // Клик по оверлею тоже работает (через pointer-events: none не сработает,
+            // поэтому добавим обработчик на body для паузы)
+        });
+
+        // Клик в любом месте во время анимации/паузы
+        document.addEventListener('click', (e) => {
+            if (e.target.id === 'startOverlay' || e.target.closest('#startOverlay')) return;
+            if (state === STATE.KNITTING || state === STATE.WRITING) {
+                pause();
+            } else if (state === STATE.PAUSED) {
+                resume();
+            }
+        });
+
+        // ===== ESC — ВОЗВРАТ В ГАЛЕРЕЮ =====
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                goToGallery();
+            }
+        });
+
+        function goToGallery() {
+            // Остановить всё
+            if (knittingAnimId) cancelAnimationFrame(knittingAnimId);
+            if (textWriteTimeout) clearTimeout(textWriteTimeout);
             audios.forEach(a => { a.pause(); a.currentTime = 0; });
 
-            // Запуск нужного трека
-            try {
-                audios[currentScene].currentTime = 0;
-                audios[currentScene].play();
-            } catch (e) { console.warn('Audio:', e); }
+            state = STATE.GALLERY;
+            galleryOffset = 0;
+            galleryTargetOffset = 0;
 
-            // 1) Вязание картины
-            animateKnitting(images[currentScene], () => {
-                // 2) Ждём 3 секунды
-                wait(3000, () => {
-                    // 3) Картина уходит вверх
-                    slideUp(() => {
-                        // 4) Показываем чёрный экран
-                        textScreen.classList.add('active');
+            textScreen.classList.remove('active');
+            pauseOverlay.classList.remove('active');
+            galleryHint.classList.remove('hidden');
 
-                        // 5) Пишем текст (музыка продолжает играть)
-                        writeText(texts[currentScene], () => {
-                            // 6) Скрываем текст, следующая сцена
-                            textScreen.classList.remove('active');
-                            currentScene++;
-                            runScene();
-                        });
-                    });
-                });
-            });
+            drawGallery();
+            requestAnimationFrame(galleryLoop);
         }
 
-        // ===== СТАРТ =====
+        // ===== СТАРТОВЫЙ ОВЕРЛЕЙ =====
         async function init() {
             await loadResources();
 
@@ -375,7 +613,8 @@
 
             overlay.addEventListener('click', () => {
                 overlay.remove();
-                runScene();
+                drawGallery();
+                requestAnimationFrame(galleryLoop);
             });
         }
 
