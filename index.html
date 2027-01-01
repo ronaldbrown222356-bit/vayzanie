@@ -6,90 +6,47 @@
   <title>Knit Gallery</title>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #000;
-      user-select: none;
+      width: 100%; height: 100%; overflow: hidden;
+      background: #000; user-select: none;
       font-family: 'Caveat', cursive;
     }
 
-    /* ===== START SCREEN ===== */
     #startScreen {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: #000;
-      z-index: 100;
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: #000; z-index: 100;
     }
 
-    /* Search bar */
-    #searchBar {
-      position: fixed;
-      top: 20px;
-      left: 20px;
-      z-index: 110;
-    }
-
+    #searchBar { position: fixed; top: 20px; left: 20px; z-index: 110; }
     #searchInput {
-      width: 340px;
-      padding: 16px 24px;
-      font-size: 26px;
+      width: 340px; padding: 16px 24px; font-size: 26px;
       font-family: 'Caveat', cursive;
-      background: rgba(255, 255, 255, 0.08);
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      border-radius: 10px;
-      color: #fff;
-      outline: none;
+      background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.25);
+      border-radius: 10px; color: #fff; outline: none;
       transition: all 0.3s;
     }
-
     #searchInput:focus {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.5);
+      background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.5);
     }
+    #searchInput::placeholder { color: rgba(255,255,255,0.4); }
 
-    #searchInput::placeholder {
-      color: rgba(255, 255, 255, 0.4);
-    }
-
-    /* Horizontal scroll container with pages */
     #scrollContainer {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
       z-index: 102;
       display: flex;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scroll-snap-type: x mandatory;
+      overflow-x: auto; overflow-y: hidden;
       cursor: grab;
     }
-
-    #scrollContainer:active {
-      cursor: grabbing;
-    }
-
-    #scrollContainer::-webkit-scrollbar {
-      display: none;
-    }
+    #scrollContainer:active { cursor: grabbing; }
+    #scrollContainer::-webkit-scrollbar { display: none; }
 
     .page {
-      flex: 0 0 100vw;
-      width: 100vw;
-      height: 100%;
-      scroll-snap-align: start;
+      flex: 0 0 100vw; width: 100vw; height: 100%;
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr 1fr;
@@ -97,174 +54,91 @@
       gap: 20px;
     }
 
-    .card-slot {
-      display: flex;
-    }
-
-    .card-slot.top-left {
-      justify-content: flex-start;
-      align-items: center;
-    }
-
-    .card-slot.top-right {
-      justify-content: flex-end;
-      align-items: center;
-    }
-
-    .card-slot.bottom-left {
-      justify-content: flex-start;
-      align-items: center;
-    }
-
-    .card-slot.bottom-right {
-      justify-content: flex-end;
-      align-items: center;
-    }
+    .card-slot { display: flex; }
+    .card-slot.top-left { justify-content: flex-start; align-items: center; }
+    .card-slot.top-right { justify-content: flex-end; align-items: center; }
+    .card-slot.bottom-left { justify-content: flex-start; align-items: center; }
+    .card-slot.bottom-right { justify-content: flex-end; align-items: center; }
 
     .card {
-      width: 500px;
-      height: 360px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 2px solid rgba(255, 255, 255, 0.2);
-      border-radius: 16px;
-      padding: 30px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      color: #fff;
-      transition: all 0.3s;
-      cursor: pointer;
+      width: 620px; height: 420px;
+      background: rgba(255,255,255,0.04);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 18px; padding: 30px;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: center;
+      text-align: center; color: #fff;
+      transition: all 0.3s; cursor: pointer;
     }
-
     .card:hover {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.4);
-      transform: scale(1.03);
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.4);
+      transform: scale(1.02);
     }
-
     .card.empty {
       cursor: default;
-      border-color: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.02);
     }
+    .card.empty:hover { transform: none; background: rgba(255,255,255,0.02); }
 
-    .card.empty:hover {
-      transform: none;
-      background: rgba(255, 255, 255, 0.04);
-      border-color: rgba(255, 255, 255, 0.12);
-    }
+    .card-title { font-size: 56px; font-weight: 700; margin-bottom: 20px; }
+    .card-year { font-size: 44px; margin-bottom: 16px; opacity: 0.85; }
+    .card-author { font-size: 42px; opacity: 0.75; }
 
-    .card-title {
-      font-size: 48px;
-      font-weight: 700;
-      margin-bottom: 18px;
-    }
-
-    .card-year {
-      font-size: 38px;
-      margin-bottom: 14px;
-      opacity: 0.85;
-    }
-
-    .card-author {
-      font-size: 36px;
-      opacity: 0.75;
-    }
-
-    /* Vertical knitted logo in the center */
     #logoContainer {
-      position: fixed;
-      top: 50%;
-      left: 50%;
+      position: fixed; top: 50%; left: 50%;
       transform: translate(-50%, -50%);
-      z-index: 106;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      pointer-events: none;
+      z-index: 106; display: flex;
+      flex-direction: column; align-items: center;
+      gap: 6px; pointer-events: none;
     }
-
     #logoContainer img {
-      max-height: 40vh;
-      width: auto;
-      object-fit: contain;
+      max-height: 40vh; width: auto; object-fit: contain;
     }
 
-    /* Marquee */
     #marquee {
-      position: fixed;
-      top: 50%;
-      left: 0;
-      width: 100%;
-      transform: translateY(-50%);
-      z-index: 107;
-      overflow: hidden;
+      position: fixed; top: 50%; left: 0;
+      width: 100%; transform: translateY(-50%);
+      z-index: 107; overflow: hidden;
       pointer-events: none;
-      background: rgba(0, 0, 0, 0.45);
+      background: rgba(0,0,0,0.45);
       padding: 10px 0;
     }
-
     #marqueeText {
-      display: inline-block;
-      white-space: nowrap;
-      font-size: 30px;
-      font-weight: 700;
-      color: rgba(255, 255, 255, 0.95);
+      display: inline-block; white-space: nowrap;
+      font-size: 30px; font-weight: 700;
+      color: rgba(255,255,255,0.95);
       animation: marquee 50s linear infinite;
       padding-left: 100%;
-      text-transform: uppercase;
-      letter-spacing: 1px;
+      text-transform: uppercase; letter-spacing: 1px;
     }
-
     @keyframes marquee {
       0% { transform: translateX(0); }
       100% { transform: translateX(-100%); }
     }
 
-    /* Page dots indicator */
     #pageDots {
-      position: fixed;
-      bottom: 25px;
-      left: 50%;
+      position: fixed; bottom: 25px; left: 50%;
       transform: translateX(-50%);
-      z-index: 110;
-      display: flex;
-      gap: 12px;
+      z-index: 110; display: flex; gap: 12px;
     }
-
     .dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.25);
-      transition: all 0.3s;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      transition: all 0.3s; cursor: pointer;
     }
+    .dot.active { background: #fff; transform: scale(1.2); }
 
-    .dot.active {
-      background: #fff;
-      transform: scale(1.2);
-    }
-
-    /* ===== KNITTING CANVAS ===== */
     #canvas {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 200;
+      display: none; position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 200; background: #000;
     }
-
-    #canvas.active {
-      display: block;
-    }
+    #canvas.active { display: block; }
   </style>
 </head>
 <body>
-  <!-- Start Screen -->
   <div id="startScreen">
     <div id="searchBar">
       <input type="text" id="searchInput" placeholder="🔍 Search by title, author, or year...">
@@ -280,46 +154,33 @@
     </div>
 
     <div id="scrollContainer"></div>
-
     <div id="pageDots"></div>
   </div>
 
-  <!-- Knitting Canvas -->
   <canvas id="canvas"></canvas>
 
   <script>
-    // ===== DATA =====
     const items = [
       { 
-        img: 'pattern1.jpg', 
-        audio: 'music1.mp3',
-        title: 'The Kiss',
-        author: 'Gustav Klimt',
-        year: '1907-1908',
+        img: 'pattern1.jpg', audio: 'music1.mp3',
+        title: 'The Kiss', author: 'Gustav Klimt', year: '1907-1908',
         textLeft: 'The most famous work by Austrian artist Gustav Klimt, this painting represents the pinnacle of his "Golden Phase." It depicts a couple in love, locked in a tender embrace at the edge of a flower-strewn meadow against a backdrop of radiant gold. The figures are draped in opulent, ornate garments: the man\'s attire is adorned with bold, geometric rectangles, while the woman\'s dress features fluid circles and floral motifs.',
         textRight: 'The painting symbolizes the triumph of love, sensuality, and harmony. To achieve a shimmering effect, the artist incorporated actual gold leaf. The original piece is housed in the Belvedere Gallery in Vienna.'
       },
       { 
-        img: 'pattern2.jpg', 
-        audio: 'music2.mp3',
-        title: 'The Scream',
-        author: 'Edvard Munch',
-        year: '1893',
+        img: 'pattern2.jpg', audio: 'music2.mp3',
+        title: 'The Scream', author: 'Edvard Munch', year: '1893',
         textLeft: 'An iconic work by Norwegian artist Edvard Munch, which has become one of the primary symbols of Expressionism and human despair. Set against a backdrop of a blood-red sunset and a somber fjord, the painting depicts a figure with a face contorted in horror, hands pressed over their ears. The undulating lines of the sky and water intensify the sense of anxiety, panic, and inner turmoil.',
         textRight: 'According to the artist himself, he was inspired to create the painting during a walk at sunset, when he suddenly perceived an "infinite scream passing through nature." Munch produced four versions of this composition, using various techniques.'
       },
       { 
-        img: 'pattern3.jpg', 
-        audio: 'music3.mp3',
-        title: 'The Starry Night',
-        author: 'Vincent van Gogh',
-        year: '1889',
+        img: 'pattern3.jpg', audio: 'music3.mp3',
+        title: 'The Starry Night', author: 'Vincent van Gogh', year: '1889',
         textLeft: 'One of the most recognizable masterpieces of Post-Impressionism, painted by Vincent van Gogh during his stay at an asylum in Saint-Rémy-de-Provence. The painting depicts the view from his room\'s window before dawn, augmented by an imagined scene of a quiet village below.',
         textRight: 'Dynamic, swirling brushstrokes create the impression of a living, pulsating sky filled with bright stars and a radiant crescent moon. In the foreground, a dark cypress tree reaches upward, visually connecting the earth to the cosmos. The canvas is noted for its profound emotional depth and is housed in the Museum of Modern Art (MoMA) in New York City.'
       }
     ];
 
-    // ===== START SCREEN =====
     const TOTAL_PAGES = 3;
     const SLOTS_PER_PAGE = 4;
     const SLOT_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
@@ -328,10 +189,11 @@
     const scrollContainer = document.getElementById('scrollContainer');
     const pageDots = document.getElementById('pageDots');
     const startScreen = document.getElementById('startScreen');
-    const canvas = document.getElementById('canvas');
+    const canvasEl = document.getElementById('canvas');
 
     let filteredItems = [...items];
     let currentPage = 0;
+    let isAnimatingScroll = false;
 
     function renderPages() {
       scrollContainer.innerHTML = '';
@@ -356,7 +218,10 @@
               <div class="card-year">${item.year}</div>
               <div class="card-author">${item.author}</div>
             `;
-            card.addEventListener('click', () => startKnitting(items.indexOf(item)));
+            card.addEventListener('click', (e) => {
+              e.stopPropagation();
+              startKnitting(items.indexOf(item));
+            });
           } else {
             card.className = 'card empty';
           }
@@ -366,14 +231,15 @@
         scrollContainer.appendChild(page);
       }
 
-      // Dots
       for (let p = 0; p < TOTAL_PAGES; p++) {
         const dot = document.createElement('div');
         dot.className = 'dot' + (p === currentPage ? ' active' : '');
-        dot.addEventListener('click', () => goToPage(p));
+        dot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          goToPage(p);
+        });
         pageDots.appendChild(dot);
       }
-
       updateDots();
     }
 
@@ -382,66 +248,57 @@
       dots.forEach((d, i) => d.classList.toggle('active', i === currentPage));
     }
 
-    function goToPage(p) {
-      currentPage = Math.max(0, Math.min(TOTAL_PAGES - 1, p));
-      scrollContainer.scrollTo({ left: currentPage * window.innerWidth, behavior: 'smooth' });
+    function goToPage(p, smooth = true) {
+      if (isAnimatingScroll) return;
+      currentPage = ((p % TOTAL_PAGES) + TOTAL_PAGES) % TOTAL_PAGES;
+      const target = currentPage * window.innerWidth;
+      
+      if (smooth) {
+        isAnimatingScroll = true;
+        scrollContainer.scrollTo({ left: target, behavior: 'smooth' });
+        setTimeout(() => { isAnimatingScroll = false; }, 500);
+      } else {
+        scrollContainer.scrollLeft = target;
+      }
       updateDots();
     }
 
-    // Wheel: page-by-page horizontal scroll
     let wheelLock = false;
     scrollContainer.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (wheelLock) return;
+      if (wheelLock || isAnimatingScroll) return;
       const dir = e.deltaY > 0 ? 1 : -1;
-      const target = currentPage + dir;
-      if (target >= 0 && target < TOTAL_PAGES) {
-        goToPage(target);
-        wheelLock = true;
-        setTimeout(() => { wheelLock = false; }, 600);
-      }
+      goToPage(currentPage + dir);
+      wheelLock = true;
+      setTimeout(() => { wheelLock = false; }, 700);
     }, { passive: false });
 
-    // Drag to scroll
-    let isDown = false;
-    let dragStartX = 0;
-    let dragStartScroll = 0;
-    let dragMoved = false;
-
+    let isDown = false, dragStartX = 0, dragStartScroll = 0, dragMoved = false;
     scrollContainer.addEventListener('mousedown', (e) => {
-      isDown = true;
-      dragMoved = false;
+      if (e.target.closest('.card:not(.empty)')) return;
+      isDown = true; dragMoved = false;
       dragStartX = e.pageX;
       dragStartScroll = scrollContainer.scrollLeft;
     });
-
-    scrollContainer.addEventListener('mouseleave', () => {
-      if (isDown) { isDown = false; snapToPage(); }
+    window.addEventListener('mouseup', () => {
+      if (isDown) {
+        isDown = false;
+        if (dragMoved) {
+          const dx = scrollContainer.scrollLeft - dragStartScroll;
+          if (Math.abs(dx) > window.innerWidth * 0.3) {
+            goToPage(currentPage + (dx < 0 ? 1 : -1));
+          } else {
+            goToPage(currentPage);
+          }
+        }
+      }
     });
-
-    scrollContainer.addEventListener('mouseup', () => {
-      if (isDown) { isDown = false; snapToPage(); }
-    });
-
-    scrollContainer.addEventListener('mousemove', (e) => {
+    window.addEventListener('mousemove', (e) => {
       if (!isDown) return;
       const dx = e.pageX - dragStartX;
       if (Math.abs(dx) > 5) dragMoved = true;
       scrollContainer.scrollLeft = dragStartScroll - dx;
     });
-
-    function snapToPage() {
-      const page = Math.round(scrollContainer.scrollLeft / window.innerWidth);
-      goToPage(page);
-    }
-
-    // Prevent card click after drag
-    scrollContainer.addEventListener('click', (e) => {
-      if (dragMoved) {
-        e.stopPropagation();
-        e.preventDefault();
-      }
-    }, true);
 
     searchInput.addEventListener('input', (e) => {
       const query = e.target.value.toLowerCase();
@@ -452,51 +309,35 @@
       );
       currentPage = 0;
       renderPages();
-      scrollContainer.scrollTo({ left: 0, behavior: 'auto' });
     });
 
     renderPages();
 
     // ===== KNITTING ENGINE =====
-    const ctx = canvas.getContext('2d');
+    const ctx = canvasEl.getContext('2d');
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
 
-    let width = canvas.width = finished.width = window.innerWidth;
-    let height = canvas.height = finished.height = window.innerHeight;
+    let width = canvasEl.width = finished.width = window.innerWidth;
+    let height = canvasEl.height = finished.height = window.innerHeight;
 
-    let patternData = [];
-    let preRenderedCanvases = []; 
+    let patternData = [], preRenderedCanvases = []; 
     let currentAudio = new Audio();
     currentAudio.loop = true;
 
     let stitches = [];
-    const rows = 120;
-    const cols = 120;
+    const rows = 120, cols = 120;
+    let mode = 'loading', currentIndex = 0;
+    let cx = width, tcx = width / 2;
+    let frameCount = 0, knittingFrameCount = 0;
 
-    let mode = 'loading';
-    let currentIndex = 0;
-    let cx = width;
-    let tcx = width / 2;
-    let frameCount = 0;
-    let knittingFrameCount = 0;
-
-    let textColumnWidth = 0;
-    let textPadding = 40;
-    let leftX = 0;
-    let rightX = 0;
-    let paintingWidth = 0;
+    let textColumnWidth = 0, textPadding = 40;
+    let leftX = 0, rightX = 0, paintingWidth = 0;
     let currentFontSize = 28;
+    let leftLines = [], rightLines = [];
+    let totalCharsToType = 0, charsTypedSoFar = 0;
+    let readingStartTime = 0, readingPhase = 'typing', waitStartTime = 0;
 
-    let leftLines = [];
-    let rightLines = [];
-    let totalCharsToType = 0;
-    let charsTypedSoFar = 0;
-    
-    let readingStartTime = 0;
-    let readingPhase = 'typing'; 
-    let waitStartTime = 0;
-    
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
     const MIN_KNITTING_FRAMES = 180;
@@ -510,16 +351,10 @@
     function maclaurinCosine(_x) {
       let nTerms = 6;
       _x *= Math.PI;
-      let xp = 1;
-      let x2 = _x * _x;
-      let sig = 1;
-      let fact = 1;
-      let _y = xp;
+      let xp = 1, x2 = _x * _x, sig = 1, fact = 1, _y = xp;
       for (let i = 0; i < nTerms; i++) {
-        xp *= x2;
-        sig = 0 - sig;
-        fact *= i * 2 + 1;
-        fact *= i * 2 + 2;
+        xp *= x2; sig = 0 - sig;
+        fact *= i * 2 + 1; fact *= i * 2 + 2;
         _y += sig * (xp / fact);
       }
       return (1 - _y) / 2;
@@ -527,22 +362,14 @@
 
     class Stitch {
       constructor(x, y, ang, len, colorStr, row, col) {
-        this.x = -x / 2;
-        this.y = height / 2;
-        this.tx = x;
-        this.ty = y;
-        this.ang = 0;
-        this.tang = ang;
-        this.len = len;
-        this.color = colorStr;
-        this.row = row;
-        this.col = col;
-        this.counter = 0;
-        this.alive = true;
-        this.t = 0;
-        this.id = row * cols + col;
+        this.x = -x / 2; this.y = height / 2;
+        this.tx = x; this.ty = y;
+        this.ang = 0; this.tang = ang;
+        this.len = len; this.color = colorStr;
+        this.row = row; this.col = col;
+        this.counter = 0; this.alive = true;
+        this.t = 0; this.id = row * cols + col;
       }
-
       show() {
         let dang = map(this.y, height / 2, this.ty, 0, Math.PI);
         let mult = 1 + 3 * Math.sin(dang);
@@ -550,47 +377,40 @@
         ctx.translate(this.x, this.y);
         ctx.rotate(this.ang);
         ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
         ctx.fillStyle = this.color;
         ctx.beginPath();
         ctx.ellipse(0, 0, this.len / 5, (mult * this.len) / 2, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.fill(); ctx.stroke();
         ctx.restore();
       }
-
       stamp() {
         fctx.save();
         fctx.translate(width / 2, height / 2);
         fctx.translate(this.x, this.y);
         fctx.lineWidth = random(1, 2);
-        fctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        fctx.strokeStyle = 'rgba(255,255,255,0.12)';
         fctx.scale(random(0.8, 1.1), 1);
         fctx.rotate(this.ang);
         fctx.fillStyle = this.color;
         fctx.beginPath();
         fctx.ellipse(0, 0, this.len / 5, this.len / 2, 0, 0, Math.PI * 2);
-        fctx.fill();
-        fctx.stroke();
+        fctx.fill(); fctx.stroke();
         fctx.restore();
       }
-
       move() {
         let q = maclaurinCosine(this.t);
         this.t = constrain(this.t + 0.015, 0.0, 1.0);
         this.counter += 1;
         this.x = lerp(this.x, this.tx, q);
         this.y = lerp(this.y, this.ty, q);
-
         if (this.counter > 25) {
           this.ang = lerp(this.ang, this.tang, 0.2);
         } else {
           this.ang = Math.PI / 2 + Math.atan2(this.ty - this.y, this.tx - this.x);
         }
-
         if (this.counter > 35) {
-          this.stamp();
-          this.alive = false;
+          this.stamp(); this.alive = false;
         }
       }
     }
@@ -600,49 +420,40 @@
       textPadding = 50;
       leftX = textPadding;
       rightX = width - textColumnWidth - textPadding;
-      
       const gap = 60;
       const paintingLeft = leftX + textColumnWidth + gap;
       const paintingRight = rightX - gap;
       paintingWidth = paintingRight - paintingLeft;
-      
       currentFontSize = Math.min(width / 22, 54);
     }
 
     function buildPreRenderedCanvas(imgData) {
       const c = document.createElement('canvas');
-      c.width = width;
-      c.height = height;
+      c.width = width; c.height = height;
       const g = c.getContext('2d');
       g.fillStyle = '#000';
       g.fillRect(0, 0, width, height);
-
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
           let x = map(col, 0, cols - 1, -paintingWidth / 2.05, paintingWidth / 2.05);
           let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
           let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
           let len = 1.66 * height / rows;
-
           let r = 180, gr = 180, b = 180;
           if (imgData && row < imgData.height && col < imgData.width) {
             const idx = (row * imgData.width + col) * 4;
-            r = imgData.data[idx];
-            gr = imgData.data[idx + 1];
-            b = imgData.data[idx + 2];
+            r = imgData.data[idx]; gr = imgData.data[idx + 1]; b = imgData.data[idx + 2];
           }
-
           g.save();
           g.translate(width / 2 + x, height / 2 + y);
           g.lineWidth = random(1, 2);
-          g.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          g.strokeStyle = 'rgba(255,255,255,0.12)';
           g.scale(random(0.8, 1.1), 1);
           g.rotate(ang);
-          g.fillStyle = `rgba(${r}, ${gr}, ${b}, ${200 / 255})`;
+          g.fillStyle = `rgba(${r},${gr},${b},${200/255})`;
           g.beginPath();
           g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
-          g.fill();
-          g.stroke();
+          g.fill(); g.stroke();
           g.restore();
         }
       }
@@ -650,23 +461,20 @@
     }
 
     function loadImages() {
-      const promises = items.map(item => {
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            const off = document.createElement('canvas');
-            const aspect = img.height / img.width;
-            off.width = cols;
-            off.height = Math.max(rows, Math.round(cols * aspect));
-            const octx = off.getContext('2d');
-            octx.drawImage(img, 0, 0, off.width, off.height);
-            resolve(octx.getImageData(0, 0, off.width, off.height));
-          };
-          img.onerror = () => resolve(null);
-          img.src = item.img;
-        });
-      });
-
+      const promises = items.map(item => new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const off = document.createElement('canvas');
+          const aspect = img.height / img.width;
+          off.width = cols;
+          off.height = Math.max(rows, Math.round(cols * aspect));
+          const octx = off.getContext('2d');
+          octx.drawImage(img, 0, 0, off.width, off.height);
+          resolve(octx.getImageData(0, 0, off.width, off.height));
+        };
+        img.onerror = () => resolve(null);
+        img.src = item.img;
+      }));
       Promise.all(promises).then(results => {
         patternData = results;
         recalcLayout();
@@ -682,28 +490,23 @@
     }
 
     function getWrappedLines(text, maxWidth, fontSize) {
-        ctx.font = `${fontSize}px 'Caveat', cursive`;
-        const paragraphs = text.split('\n');
-        let lines = [];
-        
-        for (let p of paragraphs) {
-            const words = p.split(' ');
-            let line = '';
-            
-            for(let n = 0; n < words.length; n++) {
-                const testLine = line + words[n] + ' ';
-                const metrics = ctx.measureText(testLine);
-                const testWidth = metrics.width;
-                if (testWidth > maxWidth && n > 0) {
-                    lines.push(line.trim());
-                    line = words[n] + ' ';
-                } else {
-                    line = testLine;
-                }
-            }
+      ctx.font = `${fontSize}px 'Caveat', cursive`;
+      const paragraphs = text.split('\n');
+      let lines = [];
+      for (let p of paragraphs) {
+        const words = p.split(' ');
+        let line = '';
+        for (let n = 0; n < words.length; n++) {
+          const testLine = line + words[n] + ' ';
+          const metrics = ctx.measureText(testLine);
+          if (metrics.width > maxWidth && n > 0) {
             lines.push(line.trim());
+            line = words[n] + ' ';
+          } else { line = testLine; }
         }
-        return lines;
+        lines.push(line.trim());
+      }
+      return lines;
     }
 
     function startKnitting(index) {
@@ -713,25 +516,22 @@
       knittingFrameCount = 0;
       cx = width;
       tcx = width / 2;
-
       readingPhase = 'typing';
       charsTypedSoFar = 0;
-      
+
       const item = items[currentIndex];
       const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.year}\n\n${item.textLeft}`;
       const fullRightText = item.textRight;
 
       recalcLayout();
-
       let fontSize = currentFontSize;
       const testLeft = getWrappedLines(fullLeftText, textColumnWidth, fontSize);
       const testRight = getWrappedLines(fullRightText, textColumnWidth, fontSize);
       const maxLines = Math.floor(height * 0.85 / (fontSize * 1.4));
       while ((testLeft.length > maxLines || testRight.length > maxLines) && fontSize > 26) {
-          fontSize -= 2;
+        fontSize -= 2;
       }
       currentFontSize = fontSize;
-
       leftLines = getWrappedLines(fullLeftText, textColumnWidth, fontSize);
       rightLines = getWrappedLines(fullRightText, textColumnWidth, fontSize);
 
@@ -745,31 +545,29 @@
 
       const imgData = patternData[currentIndex];
       if (imgData) {
-          for (let row = 0; row < rows; row++) {
-            for (let col = 0; col < cols; col++) {
-              let x = map(col, 0, cols - 1, -paintingWidth / 2.05, paintingWidth / 2.05);
-              let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
-              let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
-              let len = 1.66 * height / rows;
-
-              let r = 200, g = 200, b = 200;
-              if (row < imgData.height && col < imgData.width) {
-                const idx = (row * imgData.width + col) * 4;
-                r = imgData.data[idx];
-                g = imgData.data[idx + 1];
-                b = imgData.data[idx + 2];
-              }
-              let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
-              let scol = (row % 2) ? (cols - col) : col;
-              stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
+        for (let row = 0; row < rows; row++) {
+          for (let col = 0; col < cols; col++) {
+            let x = map(col, 0, cols - 1, -paintingWidth / 2.05, paintingWidth / 2.05);
+            let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+            let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
+            let len = 1.66 * height / rows;
+            let r = 200, g = 200, b = 200;
+            if (row < imgData.height && col < imgData.width) {
+              const idx = (row * imgData.width + col) * 4;
+              r = imgData.data[idx]; g = imgData.data[idx + 1]; b = imgData.data[idx + 2];
             }
+            let colorStr = `rgba(${r},${g},${b},${200/255})`;
+            let scol = (row % 2) ? (cols - col) : col;
+            stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
           }
+        }
       }
 
       playAudioFor(currentIndex);
 
       startScreen.style.display = 'none';
-      canvas.classList.add('active');
+      canvasEl.classList.add('active');
+      
       requestAnimationFrame(draw);
     }
 
@@ -777,7 +575,7 @@
       currentAudio.pause();
       stitches = [];
       mode = 'loading';
-      canvas.classList.remove('active');
+      canvasEl.classList.remove('active');
       startScreen.style.display = 'block';
     }
 
@@ -794,44 +592,38 @@
         if (mode === 'knitting') {
           knittingFrameCount++;
           stitches = stitches.filter(s => s.alive);
-          
           const paintingArrived = Math.abs(cx - tcx) < 5;
-          
           if (stitches.length === 0 && knittingFrameCount > MIN_KNITTING_FRAMES && paintingArrived) {
             mode = 'reading';
             readingStartTime = performance.now();
           }
-        } 
-        else if (mode === 'reading') {
-           const now = performance.now();
-           const elapsed = now - readingStartTime;
-
-           if (readingPhase === 'typing') {
-               const progress = Math.min(elapsed / TYPING_DURATION, 1);
-               charsTypedSoFar = Math.floor(progress * totalCharsToType);
-               
-               if (progress >= 1) {
-                   charsTypedSoFar = totalCharsToType;
-                   readingPhase = 'waiting';
-                   waitStartTime = now;
-               }
-           } else if (readingPhase === 'waiting') {
-               if (now - waitStartTime > WAIT_AFTER_TYPING) {
-                   tcx = -width;
-               }
-               if (cx < -width / 2) {
-                   exitToGallery();
-               }
-           }
+        } else if (mode === 'reading') {
+          const now = performance.now();
+          const elapsed = now - readingStartTime;
+          if (readingPhase === 'typing') {
+            const progress = Math.min(elapsed / TYPING_DURATION, 1);
+            charsTypedSoFar = Math.floor(progress * totalCharsToType);
+            if (progress >= 1) {
+              charsTypedSoFar = totalCharsToType;
+              readingPhase = 'waiting';
+              waitStartTime = now;
+            }
+          } else if (readingPhase === 'waiting') {
+            // После паузы 2.5 сек — запускаем СЛЕДУЮЩУЮ картину (зациклено)
+            if (now - waitStartTime > WAIT_AFTER_TYPING) {
+              const nextIndex = (currentIndex + 1) % items.length;
+              startKnitting(nextIndex);
+              return; // выходим, чтобы не рисовать старый кадр
+            }
+          }
         }
       }
 
       ctx.save();
       ctx.translate(cx, height / 2);
       if (preRenderedCanvases[currentIndex]) {
-          ctx.drawImage(finished, -width / 2, -height / 2);
+        ctx.drawImage(finished, -width / 2, -height / 2);
       }
-      
       for (let s of stitches) {
         if (frameCount * 6 > s.id) {
           if (mode === 'knitting') s.move();
@@ -841,101 +633,79 @@
       ctx.restore();
 
       if (mode === 'reading' && leftLines.length > 0) {
-         const fontSize = currentFontSize;
-         ctx.font = `${fontSize}px 'Caveat', cursive`;
-         ctx.textBaseline = 'top';
-         ctx.fillStyle = '#FFFFFF';
+        const fontSize = currentFontSize;
+        ctx.font = `${fontSize}px 'Caveat', cursive`;
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#FFFFFF';
 
-         const topY = height * 0.08;
-         const lineHeight = fontSize * 1.4;
+        const topY = height * 0.08;
+        const lineHeight = fontSize * 1.4;
 
-         let currentGlobalCharCount = 0;
-         let lastCursorX = leftX;
-         let lastCursorY = topY;
-         let isLeftFinished = false;
+        let currentGlobalCharCount = 0;
+        let lastCursorX = leftX, lastCursorY = topY;
+        let isLeftFinished = false;
 
-         for (let i = 0; i < leftLines.length; i++) {
-             const line = leftLines[i];
-             const lineLen = line.length;
-             
-             let charsToShow = 0;
-             if (charsTypedSoFar > currentGlobalCharCount) {
-                 charsToShow = Math.min(lineLen, charsTypedSoFar - currentGlobalCharCount);
-             }
-             
-             if (charsToShow > 0) {
-                 const visiblePart = line.substring(0, charsToShow);
-                 ctx.fillText(visiblePart, leftX, topY + i * lineHeight);
-                 lastCursorX = leftX + ctx.measureText(visiblePart).width;
-                 lastCursorY = topY + i * lineHeight;
-             }
-             
-             currentGlobalCharCount += lineLen;
-         }
-         
-         if (charsTypedSoFar >= currentGlobalCharCount) {
-             isLeftFinished = true;
-         }
+        for (let i = 0; i < leftLines.length; i++) {
+          const line = leftLines[i];
+          const lineLen = line.length;
+          let charsToShow = 0;
+          if (charsTypedSoFar > currentGlobalCharCount) {
+            charsToShow = Math.min(lineLen, charsTypedSoFar - currentGlobalCharCount);
+          }
+          if (charsToShow > 0) {
+            const visiblePart = line.substring(0, charsToShow);
+            ctx.fillText(visiblePart, leftX, topY + i * lineHeight);
+            lastCursorX = leftX + ctx.measureText(visiblePart).width;
+            lastCursorY = topY + i * lineHeight;
+          }
+          currentGlobalCharCount += lineLen;
+        }
+        if (charsTypedSoFar >= currentGlobalCharCount) isLeftFinished = true;
 
-         let lastRightCursorX = rightX;
-         let lastRightCursorY = topY;
+        let lastRightCursorX = rightX, lastRightCursorY = topY;
+        if (isLeftFinished || charsTypedSoFar > currentGlobalCharCount) {
+          let rightCharsTyped = charsTypedSoFar - currentGlobalCharCount;
+          if (rightCharsTyped < 0) rightCharsTyped = 0;
+          let currentRightCharCount = 0;
+          for (let i = 0; i < rightLines.length; i++) {
+            const line = rightLines[i];
+            const lineLen = line.length;
+            let charsToShow = 0;
+            if (rightCharsTyped > currentRightCharCount) {
+              charsToShow = Math.min(lineLen, rightCharsTyped - currentRightCharCount);
+            }
+            if (charsToShow > 0) {
+              const visiblePart = line.substring(0, charsToShow);
+              ctx.fillText(visiblePart, rightX, topY + i * lineHeight);
+              lastRightCursorX = rightX + ctx.measureText(visiblePart).width;
+              lastRightCursorY = topY + i * lineHeight;
+            }
+            currentRightCharCount += lineLen;
+          }
+        }
 
-         if (isLeftFinished || charsTypedSoFar > currentGlobalCharCount) {
-             let rightCharsTyped = charsTypedSoFar - currentGlobalCharCount;
-             if (rightCharsTyped < 0) rightCharsTyped = 0;
-
-             let currentRightCharCount = 0;
-
-             for (let i = 0; i < rightLines.length; i++) {
-                 const line = rightLines[i];
-                 const lineLen = line.length;
-                 
-                 let charsToShow = 0;
-                 if (rightCharsTyped > currentRightCharCount) {
-                     charsToShow = Math.min(lineLen, rightCharsTyped - currentRightCharCount);
-                 }
-                 
-                 if (charsToShow > 0) {
-                     const visiblePart = line.substring(0, charsToShow);
-                     ctx.fillText(visiblePart, rightX, topY + i * lineHeight);
-                     lastRightCursorX = rightX + ctx.measureText(visiblePart).width;
-                     lastRightCursorY = topY + i * lineHeight;
-                 }
-                 
-                 currentRightCharCount += lineLen;
-             }
-         }
-         
-         if (readingPhase === 'typing' && frameCount % 60 < 30) {
-             const cursorHeight = fontSize * 1.2;
-             const cursorYOffset = -fontSize * 0.15;
-             
-             if (!isLeftFinished) {
-                 ctx.fillRect(lastCursorX + 2, lastCursorY + cursorYOffset, 3, cursorHeight);
-             } else {
-                 if (rightLines.length > 0) {
-                     ctx.fillRect(lastRightCursorX + 2, lastRightCursorY + cursorYOffset, 3, cursorHeight);
-                 }
-             }
-         }
+        if (readingPhase === 'typing' && frameCount % 60 < 30) {
+          const cursorHeight = fontSize * 1.2;
+          const cursorYOffset = -fontSize * 0.15;
+          if (!isLeftFinished) {
+            ctx.fillRect(lastCursorX + 2, lastCursorY + cursorYOffset, 3, cursorHeight);
+          } else if (rightLines.length > 0) {
+            ctx.fillRect(lastRightCursorX + 2, lastRightCursorY + cursorYOffset, 3, cursorHeight);
+          }
+        }
       }
 
-      if (mode !== 'loading') {
-        requestAnimationFrame(draw);
-      }
+      requestAnimationFrame(draw);
     }
 
-    window.addEventListener('mousedown', (e) => {
+    canvasEl.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
-      
-      if (mode === 'knitting' || mode === 'reading') {
-        if (mode === 'paused') {
-          mode = (readingPhase !== 'typing') ? 'reading' : 'knitting';
-          if (mode === 'knitting') currentAudio.play().catch(() => {});
-        } else {
-          mode = 'paused';
-          currentAudio.pause();
-        }
+      if (mode === 'paused') {
+        mode = (readingPhase !== 'typing') ? 'reading' : 'knitting';
+        if (mode === 'knitting') currentAudio.play().catch(() => {});
+      } else if (mode === 'knitting' || mode === 'reading') {
+        mode = 'paused';
+        currentAudio.pause();
       }
     });
 
@@ -946,14 +716,12 @@
     });
 
     window.addEventListener('resize', () => {
-      width = canvas.width = finished.width = window.innerWidth;
-      height = canvas.height = finished.height = window.innerHeight;
+      width = canvasEl.width = finished.width = window.innerWidth;
+      height = canvasEl.height = finished.height = window.innerHeight;
       if (patternData.length > 0) {
         recalcLayout();
         preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
       }
-      // Re-snap to current page after resize
-      scrollContainer.scrollTo({ left: currentPage * window.innerWidth, behavior: 'auto' });
     });
 
     loadImages();
