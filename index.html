@@ -1,207 +1,167 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Вайзание — Санта</title>
-    <!-- Подключаем p5.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
-    <!-- Подключаем библиотеку плавных анимаций p5-ease -->
-    <script src="https://unpkg.com/p5-ease@1.0.0/dist/p5.ease.min.js"></script>
-    <style>
-        body { margin: 0; padding: 0; overflow: hidden; background: #000; }
-        canvas { display: block; } /* Убираем лишние отступы у канваса */
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вязание — генеративная вышивка</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #000;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+  <!-- Подключаем p5.js и библиотеку плавности p5.func -->
+  <script src="https://cloudflare.com"></script>
+  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
-<script>
-let imgs = [];
-let stitches = [];
-let finished;
-const rows = 120;
-const cols = 120;
-let zoom = 1;
-let tzoom = 1;
-let ease;
-let pattern = 0; // Начинаем с первой картинки (индекс 0)
-let cx, tcx;
+  <script>
+    let imgs = [];
+    let stitches = [];
+    let finished;
+    const rows = 120;
+    const cols = 120;
+    let zoom = 1;
+    let tzoom = 1;
+    let ease;
+    let pattern = 1;
+    let cx, tcx;
 
-function preload() {
-    // Загружаем ТОЛЬКО существующую картинку
-    imgs.push(loadImage('pattern1.jpg'));
-}
-
-function setup() {
-    createCanvas(windowWidth, windowHeight);
-    finished = createGraphics(width, height);
-    // Изменяем размер загруженной картинки под сетку стежков
-    for (let i of imgs) i.resize(cols, 0); 
-    makeStitches();
-    ease = new p5.Ease(); // Инициализируем объект анимации
-    imageMode(CENTER);
-}
-
-function makeStitches() {
-    cx = width;
-    tcx = width / 2;
-    finished.background(0); // Очищаем холст "готовых" стежков
-    
-    for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-            // Вычисляем позицию стежка на экране (центрируем относительно 0,0)
-            let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
-            let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
-            let pos = createVector(x, y);
-            
-            // Угол наклона стежка
-            let ang = -PI / 8 + (col % 2) * PI / 4;
-            // Длина стежка
-            let len = 1.66 * height / rows;
-            
-            // Получаем цвет пикселя из картинки
-            let f = color(imgs[pattern].get(col, row));
-            f.setAlpha(200);
-            
-            // Логика порядка отрисовки (змейкой)
-            let scol = col;
-            if (row % 2) scol = cols - col;
-            
-            // Создаем стежок
-            let stitch = new Stitch(pos, ang, len, f, row, scol);
-            stitches.push(stitch);
-        }
-    }
-    
-    // Настройки линии для "призрачных" контуров (если нужны)
-    stroke(255, 30);
-    strokeWeight(2);
-    finished.stroke(255, 30);
-    finished.strokeWeight(2);
-}
-
-function draw() {
-    background(0);
-    
-    // Плавное движение камеры по горизонтали
-    cx = lerp(cx, tcx, 0.1);
-    
-    // Удаляем стежки, которые уже "пришиты" (alive = false)
-    stitches = stitches.filter(s => s.alive);
-    
-    // Применяем трансформации (сдвиг и зум)
-    translate(cx, zoom * height / 2 - (zoom - 1) * min(frameCount / 6, height));
-    zoom = lerp(zoom, tzoom, 0.1);
-    scale(zoom);
-    
-    // Рисуем уже готовые стежки (статичная часть картинки)
-    image(finished, 0, 0);
-    
-    // Рисуем и двигаем активные стежки
-    for (let s of stitches) {
-        // Задержка появления зависит от ID стежка
-        if (frameCount * 4 > s.id) {
-            s.move();
-            s.show();
-        }
-    }
-}
-
-function mouseWheel(event) {
-    tzoom += event.delta / 500;
-    tzoom = constrain(tzoom, 1, 4);
-    return false; // Блокируем прокрутку страницы браузера
-}
-
-function mousePressed() {
-    // Перезапуск анимации
-    stitches = [];
-    frameCount = -60; // Откатываем время назад, чтобы была пауза перед стартом
-    tzoom = 1;
-    tcx = -width; // Уводим камеру влево
-    setTimeout(makeStitches, 1000); // Через секунду создаем новые стежки
-}
-
-// --- КЛАСС СТЕЖКА ---
-class Stitch {
-    constructor(pos, ang, len, f, row, col) {
-        this.tpos = pos;      // Целевая позиция (где стежок должен оказаться)
-        this.tang = ang;      // Целевой угол
-        
-        // ИСПРАВЛЕНИЕ: Стартовая позиция теперь сверху за пределами экрана
-        // X берем такой же, как целевой (чтобы летел вертикально), 
-        // а Y ставим далеко внизу (так как система координат перевернута после translate)
-        // Или просто далеко "над" центром: -height
-        this.pos = createVector(pos.x, -height); 
-        
-        this.ang = 0;         // Начальный угол (будет меняться в полете)
+    class Stitch {
+      constructor(pos, ang, len, f, row, col) {
+        let startx = -pos.x / 2;
+        this.pos = createVector(startx, height / 2);
+        this.tpos = pos;
+        this.ang = 0;
+        this.tang = ang;
         this.len = len;
         this.f = f;
         this.row = row;
         this.col = col;
-        
-        this.counter = 0;     // Счетчик кадров жизни
-        this.alive = true;    // Жив ли стежок (летит или уже пришит)
-        this.t = 0;           // Время для анимации easing
-        this.id = row * cols + col; // Уникальный номер для очереди
-    }
+        this.counter = 0;
+        this.alive = true;
+        this.t = 0;
+        this.q = 0;
+        this.id = row * cols + col;
+      }
 
-    show() {
-        // Эффект растягивания стежка в полете
-        let dang = map(this.pos.y, -height, this.tpos.y, 0, PI);
+      show() {
+        let dang = map(this.pos.y, height / 2, this.tpos.y, 0, PI);
         let mult = 1 + 3 * sin(dang);
-        
         push();
         translate(this.pos.x, this.pos.y);
         rotate(this.ang);
         strokeWeight(1);
-        noStroke(); // Убираем обводку у летящего стежка
         fill(this.f);
         ellipse(0, 0, this.len / 2.5, mult * this.len);
         pop();
-    }
+      }
 
-    stamp() {
-        // Рисуем финальный стежок на слое "finished"
+      stamp() {
         finished.push();
-        // Важно: finished имеет свои координаты, нужно учесть смещение центра
-        finished.translate(width / 2, height / 2); 
+        finished.translate(width / 2, height / 2);
         finished.translate(this.pos);
-        finished.noStroke();
+        finished.strokeWeight(random(1, 2));
+        finished.scale(random(0.8, 1.1), 1);
+        finished.rotate(this.ang);
         finished.fill(this.f);
-        // Небольшой рандом для реалистичности ниток
-        finished.scale(random(0.9, 1.1), random(0.9, 1.1)); 
-        finished.rotate(this.tang); // Используем целевой угол
         finished.ellipse(0, 0, this.len / 2.5, this.len);
         finished.pop();
+      }
+
+      move() {
+        let q = ease['maclaurinCosine'](this.t);
+        this.t += 0.01;
+        this.t = constrain(this.t, 0.0, 1.0);
+        this.counter += 1;
+        this.pos.lerp(this.tpos, q);
+        if (this.counter > 25) {
+          this.ang = lerp(this.ang, this.tang, 0.2);
+        } else {
+          this.ang = HALF_PI + atan2(this.tpos.y - this.pos.y, this.tpos.x - this.pos.x);
+        }
+        if (this.counter > 35) {
+          this.stamp();
+          this.alive = false;
+        }
+      }
     }
 
-    move() {
-        // Используем функцию плавности из библиотеки p5-ease
-        let q = ease['maclaurinCosine'](this.t);
-        
-        this.t += 0.02; // Скорость полета
-        this.t = constrain(this.t, 0.0, 1.0);
-        
-        this.counter += 1;
-        
-        // Линейная интерполяция позиции (летим к цели)
-        this.pos.lerp(this.tpos, q);
-        
-        // Вращение в полете: сначала смотрит по ходу движения, потом выравнивается
-        if (this.counter > 20) {
-            this.ang = lerp(this.ang, this.tang, 0.1);
-        } else {
-            // Пока летит быстро, угол зависит от направления скорости
-            this.ang = HALF_PI + atan2(this.tpos.y - this.pos.y, this.tpos.x - this.pos.x);
-        }
-        
-        // Когда долетел (прошло 35 кадров) -> штампуем и умираем
-        if (this.counter > 35) {
-            this.stamp();
-            this.alive = false;
-        }
+    function preload() {
+      imgs.push(loadImage('pattern1.jpg'));
+      imgs.push(loadImage('pattern2.jpg'));
+      imgs.push(loadImage('pattern3.jpg'));
     }
-}
-</script>
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      finished = createGraphics(width, height);
+      for (let i of imgs) i.resize(cols, 0);
+      ease = new p5.Ease();
+      makeStitches();
+      imageMode(CENTER);
+    }
+
+    function makeStitches() {
+      cx = width;
+      tcx = width / 2;
+      finished.background(0);
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+          let pos = createVector(x, y);
+          let ang = -PI / 8 + (col % 2) * PI / 4;
+          let len = 1.66 * height / rows;
+          let f = color(imgs[pattern].get(col, row));
+          f.setAlpha(200);
+          let scol = col;
+          if (row % 2) scol = cols - col;
+          let stitch = new Stitch(pos, ang, len, f, row, scol);
+          stitches.push(stitch);
+        }
+      }
+      stroke(255, 30);
+      strokeWeight(2);
+      finished.stroke(255, 30);
+      finished.strokeWeight(2);
+    }
+
+    function draw() {
+      background(0);
+      cx = lerp(cx, tcx, 0.1);
+      stitches = stitches.filter(s => s.alive);
+      translate(cx, zoom * height / 2 - (zoom - 1) * min(frameCount / 6, height));
+      zoom = lerp(zoom, tzoom, 0.1);
+      scale(zoom);
+      image(finished, 0, 0);
+      for (let s of stitches) {
+        if (frameCount * 4 > s.id) {
+          s.move();
+          s.show();
+        }
+      }
+    }
+
+    function mouseWheel(event) {
+      tzoom += event.delta / 500;
+      tzoom = constrain(tzoom, 1, 4);
+      return false; // предотвращает прокрутку страницы
+    }
+
+    function mousePressed() {
+      pattern = (pattern + 1) % imgs.length;
+      stitches = [];
+      frameCount = -60;
+      tzoom = 1;
+      tcx = -width;
+      setTimeout(makeStitches, 1000);
+    }
+  </script>
 </body>
 </html>
