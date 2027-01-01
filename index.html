@@ -15,30 +15,43 @@
       display: block;
     }
   </style>
-  <script>
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.' + 'https://cloudflare.com';
-    s.onload = () => {
-      new p5();
-    };
-    document.head.appendChild(s);
-  </script>
 </head>
 <body>
+  <canvas id="canvas"></canvas>
+
   <script>
-    let imgs = [];
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const finished = document.createElement('canvas');
+    const fctx = finished.getContext('2d');
+
+    let width = canvas.width = finished.width = window.innerWidth;
+    let height = canvas.height = finished.height = window.innerHeight;
+
+    const imageNames = ['pattern1.jpg', 'pattern2.jpg', 'pattern3.jpg'];
+    let patternData = [];
     let stitches = [];
-    let finished;
+
     const rows = 120;
     const cols = 120;
     let zoom = 1;
     let tzoom = 1;
     let pattern = 1;
-    let cx, tcx;
+    let cx = width;
+    let tcx = width / 2;
+    let frameCount = 0;
+
+    // Вспомогательные математические функции (аналоги p5.js)
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
+    const map = (val, inMin, inMax, outMin, outMax) =>
+      outMin + ((val - inMin) / (inMax - inMin)) * (outMax - outMin);
+    const random = (min, max) => Math.random() * (max - min) + min;
 
     function maclaurinCosine(_x) {
       let nTerms = 6;
-      _x *= PI;
+      _x *= Math.PI;
       let xp = 1;
       let x2 = _x * _x;
       let sig = 1;
@@ -55,14 +68,15 @@
     }
 
     class Stitch {
-      constructor(pos, ang, len, f, row, col) {
-        let startx = -pos.x / 2;
-        this.pos = createVector(startx, height / 2);
-        this.tpos = pos;
+      constructor(x, y, ang, len, colorStr, row, col) {
+        this.x = -x / 2;
+        this.y = height / 2;
+        this.tx = x;
+        this.ty = y;
         this.ang = 0;
         this.tang = ang;
         this.len = len;
-        this.f = f;
+        this.color = colorStr;
         this.row = row;
         this.col = col;
         this.counter = 0;
@@ -72,40 +86,50 @@
       }
 
       show() {
-        let dang = map(this.pos.y, height / 2, this.tpos.y, 0, PI);
-        let mult = 1 + 3 * sin(dang);
-        push();
-        translate(this.pos.x, this.pos.y);
-        rotate(this.ang);
-        strokeWeight(1);
-        fill(this.f);
-        ellipse(0, 0, this.len / 2.5, mult * this.len);
-        pop();
+        let dang = map(this.y, height / 2, this.ty, 0, Math.PI);
+        let mult = 1 + 3 * Math.sin(dang);
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.ang);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, this.len / 5, (mult * this.len) / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
 
       stamp() {
-        finished.push();
-        finished.translate(width / 2, height / 2);
-        finished.translate(this.pos);
-        finished.strokeWeight(random(1, 2));
-        finished.scale(random(0.8, 1.1), 1);
-        finished.rotate(this.ang);
-        finished.fill(this.f);
-        finished.ellipse(0, 0, this.len / 2.5, this.len);
-        finished.pop();
+        fctx.save();
+        fctx.translate(width / 2, height / 2);
+        fctx.translate(this.x, this.y);
+        fctx.lineWidth = random(1, 2);
+        fctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        fctx.scale(random(0.8, 1.1), 1);
+        fctx.rotate(this.ang);
+        fctx.fillStyle = this.color;
+        fctx.beginPath();
+        fctx.ellipse(0, 0, this.len / 5, this.len / 2, 0, 0, Math.PI * 2);
+        fctx.fill();
+        fctx.stroke();
+        fctx.restore();
       }
 
       move() {
         let q = maclaurinCosine(this.t);
-        this.t += 0.01;
-        this.t = constrain(this.t, 0.0, 1.0);
+        this.t = constrain(this.t + 0.01, 0.0, 1.0);
         this.counter += 1;
-        this.pos.lerp(this.tpos, q);
+        this.x = lerp(this.x, this.tx, q);
+        this.y = lerp(this.y, this.ty, q);
+
         if (this.counter > 25) {
           this.ang = lerp(this.ang, this.tang, 0.2);
         } else {
-          this.ang = HALF_PI + atan2(this.tpos.y - this.pos.y, this.tpos.x - this.pos.x);
+          this.ang = Math.PI / 2 + Math.atan2(this.ty - this.y, this.tx - this.x);
         }
+
         if (this.counter > 35) {
           this.stamp();
           this.alive = false;
@@ -113,77 +137,107 @@
       }
     }
 
-    function preload() {
-      imgs.push(loadImage('pattern1.jpg'));
-      imgs.push(loadImage('pattern2.jpg'));
-      imgs.push(loadImage('pattern3.jpg'));
-    }
+    function loadImages() {
+      const promises = imageNames.map(src => {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const off = document.createElement('canvas');
+            const aspect = img.height / img.width;
+            off.width = cols;
+            off.height = Math.max(rows, Math.round(cols * aspect));
+            const octx = off.getContext('2d');
+            octx.drawImage(img, 0, 0, off.width, off.height);
+            resolve(octx.getImageData(0, 0, off.width, off.height));
+          };
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      });
 
-    function setup() {
-      createCanvas(windowWidth, windowHeight);
-      finished = createGraphics(width, height);
-      for (let i of imgs) i.resize(cols, 0);
-      makeStitches();
-      imageMode(CENTER);
+      Promise.all(promises).then(results => {
+        patternData = results;
+        makeStitches();
+        requestAnimationFrame(draw);
+      });
     }
 
     function makeStitches() {
       cx = width;
       tcx = width / 2;
-      finished.background(0);
+      fctx.fillStyle = '#000';
+      fctx.fillRect(0, 0, width, height);
+      stitches = [];
+
+      const imgData = patternData[pattern];
+
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
           let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
           let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
-          let pos = createVector(x, y);
-          let ang = -PI / 8 + (col % 2) * PI / 4;
+          let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
           let len = 1.66 * height / rows;
-          let f = color(imgs[pattern].get(col, row));
-          f.setAlpha(200);
-          let scol = col;
-          if (row % 2) scol = cols - col;
-          let stitch = new Stitch(pos, ang, len, f, row, scol);
-          stitches.push(stitch);
+
+          let r = 200, g = 200, b = 200;
+          if (imgData && row < imgData.height && col < imgData.width) {
+            const idx = (row * imgData.width + col) * 4;
+            r = imgData.data[idx];
+            g = imgData.data[idx + 1];
+            b = imgData.data[idx + 2];
+          }
+          let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
+
+          let scol = (row % 2) ? (cols - col) : col;
+          stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
         }
       }
-      stroke(255, 30);
-      strokeWeight(2);
-      finished.stroke(255, 30);
-      finished.strokeWeight(2);
     }
 
     function draw() {
-      background(0);
+      frameCount++;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, width, height);
+
       cx = lerp(cx, tcx, 0.1);
       stitches = stitches.filter(s => s.alive);
-      translate(cx, zoom * height / 2 - (zoom - 1) * min(frameCount / 6, height));
+
+      ctx.save();
+      ctx.translate(cx, zoom * height / 2 - (zoom - 1) * Math.min(frameCount / 6, height));
       zoom = lerp(zoom, tzoom, 0.1);
-      scale(zoom);
-      image(finished, 0, 0);
+      ctx.scale(zoom, zoom);
+
+      ctx.drawImage(finished, -width / 2, -height / 2);
+
       for (let s of stitches) {
         if (frameCount * 4 > s.id) {
           s.move();
           s.show();
         }
       }
+      ctx.restore();
+
+      requestAnimationFrame(draw);
     }
 
-    function mouseWheel(event) {
-      tzoom += event.delta / 500;
+    window.addEventListener('wheel', (event) => {
+      tzoom += event.deltaY / 500;
       tzoom = constrain(tzoom, 1, 4);
-      return false;
-    }
+      event.preventDefault();
+    }, { passive: false });
 
-    function mousePressed() {
-      pattern = (pattern + 1) % imgs.length;
+    window.addEventListener('mousedown', () => {
+      pattern = (pattern + 1) % imageNames.length;
       stitches = [];
       frameCount = -60;
       tzoom = 1;
       tcx = -width;
       setTimeout(makeStitches, 1000);
-    }
+    });
+
+    loadImages();
   </script>
 </body>
 </html>
+
 
 
