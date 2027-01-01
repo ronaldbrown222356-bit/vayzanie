@@ -18,32 +18,35 @@
             top: 0; left: 0;
             will-change: transform, opacity;
         }
-        #textOverlay {
+
+        /* Чёрный экран для текста */
+        #textScreen {
             position: fixed;
             top: 0; left: 0;
             width: 100%; height: 100%;
-            display: flex;
+            background: #000;
+            display: none;
             align-items: center;
             justify-content: center;
-            pointer-events: none;
             z-index: 10;
-            padding: 40px;
+            padding: 6vh 8vw;
         }
+        #textScreen.active { display: flex; }
+
         #handwrittenText {
             font-family: 'Dancing Script', cursive;
-            font-size: clamp(1.8em, 4.5vw, 3.2em);
             color: #fff;
             text-align: center;
-            max-width: 900px;
-            line-height: 1.9;
-            opacity: 0;
+            line-height: 1.7;
+            max-width: 100%;
+            max-height: 100%;
+            overflow: hidden;
             text-shadow:
-                0 0 8px rgba(255,255,255,0.4),
-                0 0 20px rgba(200,220,255,0.2);
+                0 0 10px rgba(255,255,255,0.5),
+                0 0 25px rgba(200,220,255,0.25);
             white-space: pre-wrap;
             word-wrap: break-word;
         }
-        #handwrittenText.visible { opacity: 1; }
 
         .cursor {
             display: inline-block;
@@ -63,12 +66,12 @@
         .letter {
             display: inline;
             opacity: 0;
-            animation: inkAppear 0.3s forwards;
+            animation: inkAppear 0.35s forwards;
         }
         @keyframes inkAppear {
-            0%   { opacity: 0; transform: scale(0.8); }
-            60%  { opacity: 1; transform: scale(1.05); }
-            100% { opacity: 1; transform: scale(1); }
+            0%   { opacity: 0; transform: scale(0.7); filter: blur(2px); }
+            60%  { opacity: 1; transform: scale(1.08); filter: blur(0); }
+            100% { opacity: 1; transform: scale(1); filter: blur(0); }
         }
 
         #startOverlay {
@@ -105,13 +108,15 @@
 </head>
 <body>
     <canvas id="canvas"></canvas>
-    <div id="textOverlay">
+
+    <div id="textScreen">
         <div id="handwrittenText"></div>
     </div>
 
     <script>
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
+        const textScreen = document.getElementById('textScreen');
         const textElement = document.getElementById('handwrittenText');
 
         let width, height;
@@ -122,7 +127,6 @@
         let audios = [];
         let animFrameId = null;
 
-        // Тексты по умолчанию (если .txt не загрузятся)
         const defaultTexts = [
             "Every stitch tells a story, every thread holds a memory woven through time...",
             "In the quiet rhythm of the needle, we find peace and the beauty of creation...",
@@ -139,10 +143,9 @@
         // ===== ЗАГРУЗКА РЕСУРСОВ =====
         async function loadResources() {
             const imageNames = ['pattern1.jpg', 'pattern2.jpg', 'pattern3.jpg'];
-            const textFiles    = ['1.txt', '2.txt', '3.txt'];
-            const musicFiles   = ['music1.mp3', 'music2.mp3', 'music3.mp3'];
+            const textFiles  = ['1.txt', '2.txt', '3.txt'];
+            const musicFiles = ['music1.mp3', 'music2.mp3', 'music3.mp3'];
 
-            // Изображения
             for (const name of imageNames) {
                 const img = new Image();
                 img.crossOrigin = 'anonymous';
@@ -151,7 +154,6 @@
                 images.push(img);
             }
 
-            // Тексты
             for (let i = 0; i < textFiles.length; i++) {
                 try {
                     const r = await fetch(textFiles[i]);
@@ -159,7 +161,6 @@
                 } catch { texts.push(defaultTexts[i]); }
             }
 
-            // Аудио
             for (const f of musicFiles) {
                 const a = new Audio(f);
                 a.preload = 'auto';
@@ -167,8 +168,7 @@
             }
         }
 
-        // ===== АНИМАЦИЯ ВЯЗАНИЯ =====
-        // Изображение появляется сверху вниз, имитируя ряды вязания
+        // ===== ВЯЗАНИЕ КАРТИНЫ =====
         function animateKnitting(image, callback) {
             const duration = 7000;
             const startTime = performance.now();
@@ -176,14 +176,12 @@
             function draw(now) {
                 const elapsed = now - startTime;
                 const progress = Math.min(elapsed / duration, 1);
-                // ease-in-out
                 const eased = progress < 0.5
                     ? 2 * progress * progress
                     : 1 - Math.pow(-2 * progress + 2, 2) / 2;
 
                 ctx.clearRect(0, 0, width, height);
 
-                // Сохраняем пропорции
                 const imgRatio = image.width / image.height;
                 const canvasRatio = width / height;
                 let drawWidth, drawX;
@@ -203,7 +201,6 @@
                     drawX, 0, drawWidth, drawHeight
                 );
 
-                // "Нить" на границе вязания
                 if (progress < 1) {
                     ctx.save();
                     ctx.strokeStyle = 'rgba(255,255,255,0.6)';
@@ -220,28 +217,86 @@
                 if (progress < 1) {
                     animFrameId = requestAnimationFrame(draw);
                 } else {
-                    setTimeout(callback, 800);
+                    callback();
                 }
             }
             animFrameId = requestAnimationFrame(draw);
         }
 
-        // ===== УХОД ВВЕРХ + НАПИСАНИЕ ТЕКСТА ОДНОВРЕМЕННО =====
-        function animateSlideUpAndWrite(text, callback) {
-            const slideDuration = Math.max(2500, text.length * 30); // зависит от длины текста
-            const slideStart = performance.now();
+        // ===== ПАУЗА 3 СЕКУНДЫ =====
+        function wait(ms, callback) {
+            setTimeout(callback, ms);
+        }
 
-            // Подготовка текста
+        // ===== УХОД ВВЕРХ =====
+        function slideUp(callback) {
+            const duration = 1800;
+            const startTime = performance.now();
+
+            function slide(now) {
+                const elapsed = now - startTime;
+                const p = Math.min(elapsed / duration, 1);
+                const eased = 1 - Math.pow(1 - p, 3);
+
+                canvas.style.transform = `translateY(${-eased * height * 1.1}px)`;
+                canvas.style.opacity = String(1 - eased * 0.5);
+
+                if (p < 1) {
+                    requestAnimationFrame(slide);
+                } else {
+                    canvas.style.transform = '';
+                    canvas.style.opacity = '1';
+                    ctx.clearRect(0, 0, width, height);
+                    callback();
+                }
+            }
+            requestAnimationFrame(slide);
+        }
+
+        // ===== ПОДБОР РАЗМЕРА ШРИФТА ЧТОБЫ ВЛЕЗЛО НА 1 СТРАНИЦУ =====
+        function fitFontSize(text) {
+            const maxW = window.innerWidth * 0.84;
+            const maxH = window.innerHeight * 0.88;
+
+            // Начинаем с большого размера и уменьшаем
+            let size = Math.min(window.innerWidth * 0.055, 72);
+            textElement.style.fontSize = size + 'px';
+            textElement.style.lineHeight = '1.7';
+
+            // Измеряем
+            const measure = document.createElement('div');
+            measure.style.cssText = `
+                position: absolute;
+                visibility: hidden;
+                font-family: 'Dancing Script', cursive;
+                font-weight: 700;
+                line-height: 1.7;
+                white-space: pre-wrap;
+                word-wrap: break-word;
+                max-width: ${maxW}px;
+            `;
+            measure.textContent = text;
+            document.body.appendChild(measure);
+
+            while (measure.offsetHeight > maxH && size > 16) {
+                size -= 2;
+                measure.style.fontSize = size + 'px';
+            }
+
+            document.body.removeChild(measure);
+            return size;
+        }
+
+        // ===== НАПИСАНИЕ ТЕКСТА ПЕРОМ =====
+        function writeText(text, callback) {
             textElement.innerHTML = '';
-            textElement.classList.add('visible');
+            const fontSize = fitFontSize(text);
+            textElement.style.fontSize = fontSize + 'px';
+
             const cursor = document.createElement('span');
             cursor.className = 'cursor';
             textElement.appendChild(cursor);
 
-            let textDone = false;
-            let slideDone = false;
-
-            // --- Написание текста буква за буквой ---
             let i = 0;
             function writeChar() {
                 if (i < text.length) {
@@ -252,54 +307,27 @@
                     textElement.insertBefore(span, cursor);
                     i++;
 
-                    // Разная скорость для разных символов — как у пера
                     let delay;
                     if (ch === ' ') delay = 40;
-                    else if (ch === '.' || ch === ',' || ch === '!' || ch === '?') delay = 220;
-                    else if (ch === '\n') delay = 180;
-                    else delay = 55 + Math.random() * 45;
+                    else if (ch === '.' || ch === ',' || ch === '!' || ch === '?' || ch === ';') delay = 250;
+                    else if (ch === '\n') delay = 200;
+                    else if (ch === '-') delay = 150;
+                    else delay = 55 + Math.random() * 50;
 
                     setTimeout(writeChar, delay);
                 } else {
-                    textDone = true;
+                    // Текст написан — ждём немного и переходим дальше
                     setTimeout(() => {
                         if (cursor.parentNode) cursor.remove();
-                        // Ждём окончания слайда, если ещё идёт
-                        if (slideDone) finish();
-                    }, 1800);
+                        callback();
+                    }, 2000);
                 }
             }
-            setTimeout(writeChar, 400);
-
-            // --- Плавный уход вверх ---
-            function slide(now) {
-                const elapsed = now - slideStart;
-                const p = Math.min(elapsed / slideDuration, 1);
-                const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
-
-                canvas.style.transform = `translateY(${-eased * height * 0.9}px)`;
-                canvas.style.opacity = String(1 - eased * 0.7);
-
-                if (p < 1) {
-                    requestAnimationFrame(slide);
-                } else {
-                    slideDone = true;
-                    canvas.style.transform = '';
-                    canvas.style.opacity = '1';
-                    ctx.clearRect(0, 0, width, height);
-                    if (textDone) finish();
-                }
-            }
-            requestAnimationFrame(slide);
-
-            function finish() {
-                textElement.classList.remove('visible');
-                setTimeout(callback, 600);
-            }
+            setTimeout(writeChar, 500);
         }
 
-        // ===== ПОСЛЕДОВАТЕЛЬНОСТЬ СЦЕН =====
-        async function runScene() {
+        // ===== ПОСЛЕДОВАТЕЛЬНОСТЬ СЦЕНЫ =====
+        function runScene() {
             if (currentScene >= totalScenes) currentScene = 0;
 
             // Сброс предыдущего аудио
@@ -308,15 +336,26 @@
             // Запуск нужного трека
             try {
                 audios[currentScene].currentTime = 0;
-                await audios[currentScene].play();
+                audios[currentScene].play();
             } catch (e) { console.warn('Audio:', e); }
 
             // 1) Вязание картины
             animateKnitting(images[currentScene], () => {
-                // 2) Картина уходит вверх + одновременно пишется текст
-                animateSlideUpAndWrite(texts[currentScene], () => {
-                    currentScene++;
-                    runScene();
+                // 2) Ждём 3 секунды
+                wait(3000, () => {
+                    // 3) Картина уходит вверх
+                    slideUp(() => {
+                        // 4) Показываем чёрный экран
+                        textScreen.classList.add('active');
+
+                        // 5) Пишем текст (музыка продолжает играть)
+                        writeText(texts[currentScene], () => {
+                            // 6) Скрываем текст, следующая сцена
+                            textScreen.classList.remove('active');
+                            currentScene++;
+                            runScene();
+                        });
+                    });
                 });
             });
         }
