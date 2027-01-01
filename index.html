@@ -30,8 +30,6 @@
       height: 100%;
       background: #000;
       z-index: 100;
-      display: flex;
-      flex-direction: column;
     }
 
     /* Строка поиска */
@@ -43,73 +41,25 @@
     }
 
     #searchInput {
-      width: 300px;
-      padding: 12px 20px;
-      font-size: 20px;
+      width: 320px;
+      padding: 14px 22px;
+      font-size: 22px;
       font-family: 'Caveat', cursive;
-      background: rgba(255, 255, 255, 0.1);
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
       color: #fff;
       outline: none;
       transition: all 0.3s;
     }
 
     #searchInput:focus {
-      background: rgba(255, 255, 255, 0.15);
-      border-color: rgba(255, 255, 255, 0.6);
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.5);
     }
 
     #searchInput::placeholder {
-      color: rgba(255, 255, 255, 0.5);
-    }
-
-    /* Бегущая строка */
-    #marquee {
-      position: fixed;
-      top: 50%;
-      left: 0;
-      width: 100%;
-      transform: translateY(-50%);
-      z-index: 105;
-      overflow: hidden;
-      pointer-events: none;
-    }
-
-    #marqueeText {
-      display: inline-block;
-      white-space: nowrap;
-      font-size: 28px;
-      color: rgba(255, 255, 255, 0.9);
-      animation: marquee 60s linear infinite;
-      padding-left: 100%;
-    }
-
-    @keyframes marquee {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-100%); }
-    }
-
-    /* Вертикальный логотип */
-    #logo {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 106;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 5px;
-      pointer-events: none;
-    }
-
-    .logo-letter {
-      font-size: 48px;
-      font-weight: 700;
-      color: #fff;
-      text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
-      line-height: 1;
+      color: rgba(255, 255, 255, 0.4);
     }
 
     /* Контейнер с плашками */
@@ -135,19 +85,20 @@
 
     #cardsWrapper {
       display: flex;
-      gap: 40px;
-      padding: 100px 60px;
+      gap: 50px;
+      padding: 120px 80px;
       min-width: max-content;
       align-items: center;
+      height: 100%;
     }
 
     .card {
-      width: 320px;
-      height: 220px;
-      background: rgba(255, 255, 255, 0.05);
+      width: 380px;
+      height: 260px;
+      background: rgba(255, 255, 255, 0.04);
       border: 2px solid rgba(255, 255, 255, 0.2);
-      border-radius: 12px;
-      padding: 20px;
+      border-radius: 14px;
+      padding: 30px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -160,26 +111,77 @@
     }
 
     .card:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.5);
-      transform: scale(1.05);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.4);
+      transform: scale(1.03);
     }
 
     .card-title {
-      font-size: 28px;
+      font-size: 32px;
       font-weight: 700;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
     .card-year {
-      font-size: 22px;
-      margin-bottom: 8px;
-      opacity: 0.8;
+      font-size: 26px;
+      margin-bottom: 10px;
+      opacity: 0.85;
     }
 
     .card-author {
-      font-size: 20px;
-      opacity: 0.7;
+      font-size: 24px;
+      opacity: 0.75;
+    }
+
+    /* Вертикальный логотип по центру */
+    #logoContainer {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 106;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #logoContainer img {
+      max-height: 45vh;
+      width: auto;
+      object-fit: contain;
+    }
+
+    /* Бегущая строка */
+    #marquee {
+      position: fixed;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      transform: translateY(-50%);
+      z-index: 107;
+      overflow: hidden;
+      pointer-events: none;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px 0;
+    }
+
+    #marqueeText {
+      display: inline-block;
+      white-space: nowrap;
+      font-size: 26px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.95);
+      animation: marquee 50s linear infinite;
+      padding-left: 100%;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
     }
 
     /* ===== CANVAS ДЛЯ ВЯЗАНИЯ ===== */
@@ -205,22 +207,13 @@
       <input type="text" id="searchInput" placeholder="🔍 Search by title, author, or year...">
     </div>
 
-    <div id="marquee">
-      <div id="marqueeText">WELCOME TO KNIT GALLERY — A GLOBAL CELEBRATION OF WORLD ART IN YARN, WOOL, AND TEXTURE • DISCOVER ICONIC MASTERPIECES BY GREAT ARTISTS ALONGSIDE BOLD CONTEMPORARY WORKS FROM AROUND THE WORLD, ALL REIMAGINED THROUGH HAND-KNITTED CRAFT • FROM TIMELESS CLASSICS OF ART HISTORY TO FEARLESS MODERN VOICES, EVERY PIECE IS WOVEN WITH COLOR, HUMOR, AND TACTILE WARMTH • EXPLORE FAMILIAR PORTRAITS, AVANT-GARDE SCULPTURES, AND PLAYFUL TEXTILE INSTALLATIONS WHERE CENTURIES OF CREATIVITY MEET IN EVERY STITCH • NO BRUSHSTROKES, NO CANVAS — JUST PURE FIBER ART CONNECTING CULTURES, ERAS, AND IMAGINATIONS ACROSS THE GLOBE • STEP CLOSER, ADMIRE THE INTRICATE LOOPS, FLUFFY MOHAIR, AND CHUNKY WOOL TEXTURES, AND EXPERIENCE THE WORLD'S MOST INSPIRING ARTISTS LIKE NEVER BEFORE • AT KNIT GALLERY, GREAT MASTERS AND CONTEMPORARY CREATORS SHARE ONE SOFT, VIBRANT SPACE — WHERE ART HISTORY BECOMES COZY, PLAYFUL, AND ALIVE • EVERY THREAD TELLS A STORY • </div>
+    <div id="logoContainer">
+      <img src="knit.jpg" alt="KNIT">
+      <img src="gallery.jpg" alt="GALLERY">
     </div>
 
-    <div id="logo">
-      <div class="logo-letter">K</div>
-      <div class="logo-letter">N</div>
-      <div class="logo-letter">I</div>
-      <div class="logo-letter">T</div>
-      <div class="logo-letter">G</div>
-      <div class="logo-letter">A</div>
-      <div class="logo-letter">L</div>
-      <div class="logo-letter">L</div>
-      <div class="logo-letter">E</div>
-      <div class="logo-letter">R</div>
-      <div class="logo-letter">Y</div>
+    <div id="marquee">
+      <div id="marqueeText">WELCOME TO KNIT GALLERY — A GLOBAL CELEBRATION OF WORLD ART IN YARN, WOOL, AND TEXTURE • DISCOVER ICONIC MASTERPIECES BY GREAT ARTISTS ALONGSIDE BOLD CONTEMPORARY WORKS FROM AROUND THE WORLD, ALL REIMAGINED THROUGH HAND-KNITTED CRAFT • FROM TIMELESS CLASSICS OF ART HISTORY TO FEARLESS MODERN VOICES, EVERY PIECE IS WOVEN WITH COLOR, HUMOR, AND TACTILE WARMTH • EXPLORE FAMILIAR PORTRAITS, AVANT-GARDE SCULPTURES, AND PLAYFUL TEXTILE INSTALLATIONS WHERE CENTURIES OF CREATIVITY MEET IN EVERY STITCH • NO BRUSHSTROKES, NO CANVAS — JUST PURE FIBER ART CONNECTING CULTURES, ERAS, AND IMAGINATIONS ACROSS THE GLOBE • STEP CLOSER, ADMIRE THE INTRICATE LOOPS, FLUFFY MOHAIR, AND CHUNKY WOOL TEXTURES, AND EXPERIENCE THE WORLD'S MOST INSPIRING ARTISTS LIKE NEVER BEFORE • AT KNIT GALLERY, GREAT MASTERS AND CONTEMPORARY CREATORS SHARE ONE SOFT, VIBRANT SPACE — WHERE ART HISTORY BECOMES COZY, PLAYFUL, AND ALIVE • EVERY THREAD TELLS A STORY • </div>
     </div>
 
     <div id="cardsContainer">
@@ -668,7 +661,7 @@
       stitches = [];
       mode = 'loading';
       canvas.classList.remove('active');
-      startScreen.style.display = 'flex';
+      startScreen.style.display = 'block';
     }
 
     function draw() {
