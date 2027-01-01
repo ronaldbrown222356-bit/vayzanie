@@ -80,7 +80,17 @@
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
-    let knittingFrameCount = 0; // Счетчик кадров вязки
+    let knittingFrameCount = 0;
+
+    // Геометрия текста и картины (пересчитывается при resize и startKnitting)
+    let textColumnWidth = 0;
+    let textPadding = 40;
+    let leftX = 0;
+    let rightX = 0;
+    let paintingLeft = 0;
+    let paintingRight = 0;
+    let paintingWidth = 0;
+    let currentFontSize = 28;
 
     let leftLines = [];
     let rightLines = [];
@@ -93,7 +103,7 @@
     
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
-    const MIN_KNITTING_FRAMES = 120; // Минимум 2 секунды вязки (при 60fps)
+    const MIN_KNITTING_FRAMES = 180; // 3 секунды при 60fps
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -189,6 +199,21 @@
       }
     }
 
+    // Пересчёт геометрии (текст по бокам, картина по центру)
+    function recalcLayout() {
+      textColumnWidth = Math.min(width * 0.25, 320);
+      textPadding = 40;
+      leftX = textPadding;
+      rightX = width - textColumnWidth - textPadding;
+      
+      const gap = 60; // зазор между текстом и картиной
+      paintingLeft = leftX + textColumnWidth + gap;
+      paintingRight = rightX - gap;
+      paintingWidth = paintingRight - paintingLeft;
+      
+      currentFontSize = Math.min(width / 45, 30);
+    }
+
     function buildPreRenderedCanvas(imgData) {
       const c = document.createElement('canvas');
       c.width = width;
@@ -199,7 +224,7 @@
 
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
-          let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+          let x = map(col, 0, cols - 1, -paintingWidth / 2.05, paintingWidth / 2.05);
           let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
           let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
           let len = 1.66 * height / rows;
@@ -249,6 +274,7 @@
 
       Promise.all(promises).then(results => {
         patternData = results;
+        recalcLayout();
         preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
         mode = 'gallery';
         requestAnimationFrame(draw);
@@ -291,7 +317,7 @@
       currentIndex = index;
       mode = 'knitting';
       frameCount = 0;
-      knittingFrameCount = 0; // Сбрасываем счетчик кадров вязки
+      knittingFrameCount = 0;
       cx = width;
       tcx = width / 2;
 
@@ -302,15 +328,20 @@
       const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.textLeft}`;
       const fullRightText = item.textRight;
 
-      // УВЕЛИЧЕННЫЕ ОТСТУПЫ чтобы текст не залазил на картину
-      const sidePadding = 200; // Было 120, теперь 200
-      const paintingWidth = height * 0.85;
-      const availableWidthForText = (width - paintingWidth) / 2 - sidePadding;
-      
-      let fontSize = Math.min(width / 40, 32);
-      
-      leftLines = getWrappedLines(fullLeftText, availableWidthForText, fontSize);
-      rightLines = getWrappedLines(fullRightText, availableWidthForText, fontSize);
+      recalcLayout();
+
+      let fontSize = currentFontSize;
+      // Если текст не влезает — уменьшаем шрифт
+      const testLeft = getWrappedLines(fullLeftText, textColumnWidth, fontSize);
+      const testRight = getWrappedLines(fullRightText, textColumnWidth, fontSize);
+      const maxLines = Math.floor(height * 0.85 / (fontSize * 1.5));
+      while ((testLeft.length > maxLines || testRight.length > maxLines) && fontSize > 14) {
+          fontSize -= 2;
+      }
+      currentFontSize = fontSize;
+
+      leftLines = getWrappedLines(fullLeftText, textColumnWidth, fontSize);
+      rightLines = getWrappedLines(fullRightText, textColumnWidth, fontSize);
 
       const totalLeftChars = leftLines.join('').length;
       const totalRightChars = rightLines.join('').length;
@@ -324,7 +355,7 @@
       if (imgData) {
           for (let row = 0; row < rows; row++) {
             for (let col = 0; col < cols; col++) {
-              let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+              let x = map(col, 0, cols - 1, -paintingWidth / 2.05, paintingWidth / 2.05);
               let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
               let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
               let len = 1.66 * height / rows;
@@ -380,13 +411,17 @@
           cx = lerp(cx, tcx, 0.1);
 
           if (mode === 'knitting') {
-            knittingFrameCount++; // Увеличиваем счетчик кадров вязки
+            knittingFrameCount++;
             stitches = stitches.filter(s => s.alive);
             
-            // Переход к чтению ТОЛЬКО если:
-            // 1. Все стежки долетели (stitches.length === 0)
-            // 2. ИЛИ прошло минимум MIN_KNITTING_FRAMES кадров (даже если стежков не было)
-            if ((stitches.length === 0 || stitches.length === 0) && knittingFrameCount > MIN_KNITTING_FRAMES) {
+            // Картина доплыла до центра
+            const paintingArrived = Math.abs(cx - tcx) < 5;
+            
+            // Переход к чтению только когда:
+            // 1. Все стежки долетели
+            // 2. Прошло минимум 3 секунды вязки
+            // 3. Картина доплыла до центра
+            if (stitches.length === 0 && knittingFrameCount > MIN_KNITTING_FRAMES && paintingArrived) {
               mode = 'reading';
               readingStartTime = performance.now();
             }
@@ -430,25 +465,15 @@
         }
         ctx.restore();
 
-        // Отрисовка текста
+        // Отрисовка текста (только в режиме чтения)
         if (mode === 'reading' && leftLines.length > 0) {
-           const sidePadding = 200; // Увеличенный отступ
-           const paintingWidth = height * 0.85;
-           const availableWidthForText = (width - paintingWidth) / 2 - sidePadding;
-           
-           let fontSize = Math.min(width / 40, 32);
-           const testL = getWrappedLines(items[currentIndex].title + "\n\n" + items[currentIndex].author, availableWidthForText, fontSize);
-           if (testL.length > 10) fontSize = 24;
-
+           const fontSize = currentFontSize;
            ctx.font = `${fontSize}px 'Caveat', cursive`;
            ctx.textBaseline = 'top';
            ctx.fillStyle = '#FFFFFF';
 
-           const sideWidth = availableWidthForText;
-           const leftX = sidePadding; 
-           const rightX = width - sideWidth - sidePadding;
-           const topY = height * 0.12;
-           const lineHeight = fontSize * 1.4;
+           const topY = height * 0.1;
+           const lineHeight = fontSize * 1.5;
 
            // ЛЕВАЯ КОЛОНКА
            let currentGlobalCharCount = 0;
@@ -509,10 +534,10 @@
                }
            }
            
-           // КУРСОР
+           // ОДИН КУРСОР (сначала слева, потом справа)
            if (readingPhase === 'typing' && frameCount % 60 < 30) {
                const cursorHeight = fontSize * 1.2;
-               const cursorYOffset = -fontSize * 0.2;
+               const cursorYOffset = -fontSize * 0.15;
                
                if (!isLeftFinished) {
                    ctx.fillRect(lastCursorX + 2, lastCursorY + cursorYOffset, 3, cursorHeight);
@@ -573,11 +598,13 @@
       width = canvas.width = finished.width = window.innerWidth;
       height = canvas.height = finished.height = window.innerHeight;
       if (patternData.length > 0) {
+        recalcLayout();
         preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
       }
       if (mode === 'knitting' || mode === 'reading') {
         tcx = width / 2;
         cx = width / 2;
+        // Перезапускаем текущую сцену с новыми размерами
         startKnitting(currentIndex);
         mode = 'reading';
         readingStartTime = performance.now();
