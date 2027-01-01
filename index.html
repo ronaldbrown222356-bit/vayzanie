@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Вязаная галерея</title>
-  <!-- Подключаем рукописный шрифт -->
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet">
   <style>
     html, body {
@@ -29,30 +28,27 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
-    // Создаем буферный канвас для финального изображения
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
 
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
-    // Ваши картины и музыка к каждой из них
-    // ВАЖНО: Замените пути на реальные файлы или используйте base64/ссылки
     const items = [
       { img: 'pattern1.jpg', audio: 'music1.mp3' },
       { img: 'pattern2.jpg', audio: 'music2.mp3' },
       { img: 'pattern3.jpg', audio: 'music3.mp3' }
     ];
 
-    // Тексты для каждой картины (соответствуют порядку items)
+    // Тексты для каждой картины (по порядку items)
     const texts = [
-      "Первая история...",
-      "Вторая история...",
-      "Третья история..."
+      "Звёздная ночь — Ван Гог",
+      "Вторая картина",
+      "Третья картина"
     ];
 
     let patternData = [];
-    let preRenderedCanvases = []; // Кэш готовых связанных картин для галереи
+    let preRenderedCanvases = [];
     let currentAudio = new Audio();
     currentAudio.loop = true;
 
@@ -60,7 +56,6 @@
     const rows = 120;
     const cols = 120;
 
-    // Состояния: 'gallery', 'knitting', 'paused', 'waiting', 'fading' (новое состояние для текста)
     let mode = 'loading';
     let currentIndex = 0;
     let galleryOffsetY = 0;
@@ -70,12 +65,14 @@
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
-    let nextTimer = null;
 
-    // Переменные для анимации текста
+    // Состояние фазы текста
     let fadeAlpha = 1;
     let textProgress = 0;
     let currentText = "";
+    let textFontSize = 60;
+    let waitCounter = 0;
+    let pausedFrom = 'knitting';
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -171,7 +168,6 @@
       }
     }
 
-    // Генерируем сразу готовую связанную картину для главного экрана
     function buildPreRenderedCanvas(imgData) {
       const c = document.createElement('canvas');
       c.width = width;
@@ -233,30 +229,49 @@
       Promise.all(promises).then(results => {
         patternData = results;
         preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
-        mode = 'gallery';
-        requestAnimationFrame(draw);
+        // Подгружаем рукописный шрифт, чтобы замер размера был точным
+        if (document.fonts && document.fonts.load) {
+          document.fonts.load("700 100px Caveat").finally(() => {
+            mode = 'gallery';
+            requestAnimationFrame(draw);
+          });
+        } else {
+          mode = 'gallery';
+          requestAnimationFrame(draw);
+        }
       });
+    }
+
+    // Подбираем размер шрифта, чтобы весь текст влез в одну строку
+    function fitFontSize(text, maxWidth) {
+      let size = Math.min(width / 8, 140);
+      ctx.font = `${size}px 'Caveat', cursive`;
+      while (size > 14 && ctx.measureText(text).width > maxWidth) {
+        size -= 4;
+        ctx.font = `${size}px 'Caveat', cursive`;
+      }
+      return size;
     }
 
     function playAudioFor(index) {
       currentAudio.pause();
       currentAudio.src = items[index].audio;
       currentAudio.currentTime = 0;
-      currentAudio.play().catch(() => {}); 
+      currentAudio.play().catch(() => {});
     }
 
     function startKnitting(index) {
-      clearTimeout(nextTimer);
       currentIndex = index;
       mode = 'knitting';
       frameCount = 0;
       cx = width;
       tcx = width / 2;
 
-      // Сброс параметров текста
       fadeAlpha = 1;
       textProgress = 0;
+      waitCounter = 0;
       currentText = texts[currentIndex] || "";
+      textFontSize = fitFontSize(currentText, width * 0.9);
 
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
@@ -295,12 +310,14 @@
     }
 
     function exitToGallery() {
-      clearTimeout(nextTimer);
       currentAudio.pause();
       stitches = [];
       mode = 'gallery';
       galleryOffsetY = 0;
       targetGalleryOffsetY = 0;
+      fadeAlpha = 1;
+      textProgress = 0;
+      waitCounter = 0;
       if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
       }
@@ -316,74 +333,58 @@
           ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
         }
       } else {
-        // Рисуем основу (картину)
-        if (mode === 'knitting') {
+        // ===== ОБНОВЛЕНИЕ (замораживается при паузе) =====
+        if (mode !== 'paused') {
           frameCount++;
           cx = lerp(cx, tcx, 0.1);
-          stitches = stitches.filter(s => s.alive);
 
-          // Если все стежки закончили полёт — переходим к затуханию
-          if (stitches.length === 0) {
-            mode = 'fading';
-          }
-        } 
-        
-        // Логика затухания и печати текста
-        if (mode === 'fading') {
-           // Плавное уменьшение альфы до 0.2 (прозрачность 80%)
-           if (fadeAlpha > 0.2) {
-             fadeAlpha -= 0.01;
-           }
-           
-           // Печать текста
-           if (textProgress < currentText.length) {
-             // Скорость печати (чем меньше делитель, тем быстрее)
-             if (frameCount % 3 === 0) {
-               textProgress++;
-             }
-           } else {
-             // Текст дописан, ждем 3 секунды перед следующей картиной
-             // Проверяем, не запущен ли уже таймер
-             if (!nextTimer) {
-                nextTimer = setTimeout(() => {
-                  const nextIdx = (currentIndex + 1) % items.length;
-                  startKnitting(nextIdx);
-                }, 3000);
-             }
-           }
-        }
+          if (mode === 'knitting') {
+            stitches = stitches.filter(s => s.alive);
+            if (stitches.length === 0) {
+              mode = 'fading';
+            }
+          } else if (mode === 'fading') {
+            // Картина плавно становится на 80% прозрачной
+            if (fadeAlpha > 0.2) fadeAlpha -= 0.01;
 
-        // Отрисовка картины с учетом прозрачности
-        ctx.globalAlpha = fadeAlpha;
-        ctx.save();
-        ctx.translate(cx, height / 2);
-        ctx.drawImage(finished, -width / 2, -height / 2);
-        ctx.restore();
-        ctx.globalAlpha = 1.0; // Сброс альфы для остального
-
-        // Отрисовка стежков (только если вяжем)
-        if (mode === 'knitting') {
-          for (let s of stitches) {
-            if (frameCount * 6 > s.id) {
-              s.move();
-              s.show();
+            // Печать текста
+            if (textProgress < currentText.length) {
+              if (frameCount % 2 === 0) textProgress++;
+            } else {
+              // Текст дописан -> ждём 3 секунды, потом уезжаем и вяжем следующую
+              waitCounter++;
+              if (waitCounter > 180) {
+                tcx = -width;
+              }
+              if (waitCounter > 180 + 40) {
+                startKnitting((currentIndex + 1) % items.length);
+              }
             }
           }
         }
 
-        // Отрисовка текста (если печатаем или ждем)
-        if (mode === 'fading' && currentText) {
-           ctx.fillStyle = '#FFFFFF';
-           // Подбираем размер шрифта динамически
-           // Примерно 1/15 от ширины экрана, но не более 100px
-           const fontSize = Math.min(width / 10, 100); 
-           ctx.font = `${fontSize}px 'Caveat', cursive`;
-           ctx.textAlign = 'center';
-           ctx.textBaseline = 'middle';
-           
-           // Рисуем текст по центру поверх картины
-           const visibleText = currentText.substring(0, textProgress);
-           ctx.fillText(visibleText, width / 2, height / 2);
+        // ===== ОТРИСОВКА КАРТИНЫ И СТЕЖКОВ В ОДНОЙ СИСТЕМЕ КООРДИНАТ =====
+        ctx.save();
+        ctx.translate(cx, height / 2);
+        ctx.globalAlpha = fadeAlpha;
+        ctx.drawImage(finished, -width / 2, -height / 2);
+        ctx.globalAlpha = 1;
+
+        for (let s of stitches) {
+          if (frameCount * 6 > s.id) {
+            if (mode === 'knitting') s.move();
+            s.show();
+          }
+        }
+        ctx.restore();
+
+        // ===== ОТРИСОВКА ТЕКСТА =====
+        if (mode === 'fading' && currentText && waitCounter <= 180) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `${textFontSize}px 'Caveat', cursive`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(currentText.substring(0, textProgress), width / 2, height / 2);
         }
       }
       requestAnimationFrame(draw);
@@ -405,18 +406,19 @@
       targetGalleryOffsetY = 0;
     }, { passive: false });
 
-    // Клик мышью: старт из галереи ИЛИ пауза/продолжение во время вязания
+    // Клик: старт из галереи / пауза / продолжить (работает и при вязке, и при тексте)
     window.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       if (mode === 'gallery') {
         enterFullscreen();
         startKnitting(currentIndex);
-      } else if (mode === 'knitting') {
+      } else if (mode === 'paused') {
+        mode = pausedFrom;
+        if (pausedFrom === 'knitting') currentAudio.play().catch(() => {});
+      } else if (mode === 'knitting' || mode === 'fading') {
+        pausedFrom = mode;
         mode = 'paused';
         currentAudio.pause();
-      } else if (mode === 'paused') {
-        mode = 'knitting';
-        currentAudio.play().catch(() => {});
       }
     });
 
@@ -427,14 +429,12 @@
       }
     });
 
-    // Поддержка выхода из Fullscreen средствами самого браузера (если браузер перехватил Esc)
     document.addEventListener('fullscreenchange', () => {
       if (!document.fullscreenElement && mode !== 'gallery') {
         exitToGallery();
       }
     });
 
-    // Адаптация при изменении размера окна (вход/выход из Fullscreen)
     window.addEventListener('resize', () => {
       width = canvas.width = finished.width = window.innerWidth;
       height = canvas.height = finished.height = window.innerHeight;
@@ -444,6 +444,7 @@
       if (mode === 'knitting' || mode === 'fading') {
         tcx = width / 2;
         cx = width / 2;
+        textFontSize = fitFontSize(currentText, width * 0.9);
       }
     });
 
