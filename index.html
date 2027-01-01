@@ -1,10 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Вязаная галерея</title>
-  <!-- Подключаем красивый рукописный шрифт -->
+  <title>Knitted Gallery</title>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
   <style>
     html, body {
@@ -15,7 +14,7 @@
       overflow: hidden;
       background-color: #000;
       user-select: none;
-      font-family: 'Caveat', cursive; /* Применяем шрифт ко всему документу */
+      font-family: 'Caveat', cursive;
     }
     canvas {
       display: block;
@@ -30,38 +29,37 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
-    // Буферный канвас для готовой картины
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
 
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
-    // ДАННЫЕ: Картинки, Музыка и Тексты (слева и справа)
+    // КАРТИНЫ, МУЗЫКА И ТЕКСТЫ (английский, из ваших файлов)
     const items = [
       { 
         img: 'pattern1.jpg', 
         audio: 'music1.mp3',
-        title: '"The Starry Night"',
-        author: 'Vincent van Gogh\n1889',
-        textLeft: 'One of the most recognizable masterpieces of Post-Impressionism, painted by Vincent van Gogh during his stay at an asylum in Saint-Rémy-de-Provence. The painting depicts the view from his room’s window before dawn, augmented by an imagined scene of a quiet village below.',
-        textRight: 'Dynamic, swirling brushstrokes create the impression of a living, pulsating sky filled with bright stars and a radiant crescent moon. In the foreground, a dark cypress tree reaches upward, visually connecting the earth to the cosmos. The canvas is noted for its profound emotional depth and is housed in the Museum of Modern Art (MoMA) in New York City.'
+        title: '"The Kiss"',
+        author: 'Gustav Klimt\nCreated: 1907–1908',
+        textLeft: 'The most famous work by Austrian artist Gustav Klimt, this painting represents the pinnacle of his "Golden Phase." It depicts a couple in love, locked in a tender embrace at the edge of a flower-strewn meadow against a backdrop of radiant gold. The figures are draped in opulent, ornate garments: the man\'s attire is adorned with bold, geometric rectangles, while the woman\'s dress features fluid circles and floral motifs.',
+        textRight: 'The painting symbolizes the triumph of love, sensuality, and harmony. To achieve a shimmering effect, the artist incorporated actual gold leaf. The original piece is housed in the Belvedere Gallery in Vienna.'
       },
       { 
         img: 'pattern2.jpg', 
         audio: 'music2.mp3',
-        title: '"Картина 2"',
-        author: 'Автор 2\nГод',
-        textLeft: 'Описание второй картины слева. Здесь может быть история создания или интересные факты о произведении искусства.',
-        textRight: 'Дополнительный текст справа. Описание техники, цветов или эмоций, которые вызывает это полотно у зрителя.'
+        title: '"The Scream"',
+        author: 'Edvard Munch\nYear of creation: 1893',
+        textLeft: 'An iconic work by Norwegian artist Edvard Munch, which has become one of the primary symbols of Expressionism and human despair. Set against a backdrop of a blood-red sunset and a somber fjord, the painting depicts a figure with a face contorted in horror, hands pressed over their ears. The undulating lines of the sky and water intensify the sense of anxiety, panic, and inner turmoil.',
+        textRight: 'According to the artist himself, he was inspired to create the painting during a walk at sunset, when he suddenly perceived an "infinite scream passing through nature." Munch produced four versions of this composition, using various techniques.'
       },
       { 
         img: 'pattern3.jpg', 
         audio: 'music3.mp3',
-        title: '"Картина 3"',
-        author: 'Автор 3\nГод',
-        textLeft: 'Текст для третьей картины. Вязаная галерея позволяет увидеть привычные шедевры под новым углом.',
-        textRight: 'Финальный текст. Каждая петелька несет в себе часть души художника, переложенную на язык нитей.'
+        title: '"The Starry Night"',
+        author: 'Vincent van Gogh\n1889',
+        textLeft: 'One of the most recognizable masterpieces of Post-Impressionism, painted by Vincent van Gogh during his stay at an asylum in Saint-Rémy-de-Provence. The painting depicts the view from his room\'s window before dawn, augmented by an imagined scene of a quiet village below.',
+        textRight: 'Dynamic, swirling brushstrokes create the impression of a living, pulsating sky filled with bright stars and a radiant crescent moon. In the foreground, a dark cypress tree reaches upward, visually connecting the earth to the cosmos. The canvas is noted for its profound emotional depth and is housed in the Museum of Modern Art (MoMA) in New York City.'
       }
     ];
 
@@ -71,30 +69,30 @@
     currentAudio.loop = true;
 
     let stitches = [];
-    const rows = 120; // Количество рядов "петелек"
-    const cols = 120; // Количество колонок
+    const rows = 120;
+    const cols = 120;
 
-    // Режимы: 'gallery', 'knitting', 'reading' (чтение текста), 'paused', 'transition'
     let mode = 'loading';
     let currentIndex = 0;
     let galleryOffsetY = 0;
     let targetGalleryOffsetY = 0;
     let wheelLock = false;
 
-    // Переменные анимации вязки
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
 
-    // Переменные для текста и чтения
-    let fadeAlpha = 1; // Прозрачность картины при чтении
-    let typeWriterIndex = 0; // Какой символ печатаем
-    let fullTextString = ""; // Весь текст, собранный в одну строку для печати
-    let readingTimer = 0;
-    
-    // Настройки скорости печати (чтобы было ~15-25 сек)
-    // Мы будем печатать несколько символов за кадр, чтобы ускорить процесс, но оставить эффект
-    const CHARS_PER_FRAME = 3; 
+    // Переменные для медленной печати текста
+    let fadeAlpha = 1;
+    let leftTextProgress = 0;
+    let rightTextProgress = 0;
+    let leftFullText = "";
+    let rightFullText = "";
+    let readingStartTime = 0;
+    let readingPhase = 'typing'; // 'typing' или 'waiting'
+    let waitStartTime = 0;
+    const TYPING_DURATION = 20000; // 20 секунд на печать
+    const WAIT_AFTER_TYPING = 2500; // 2.5 секунды паузы после текста
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -122,7 +120,7 @@
 
     class Stitch {
       constructor(x, y, ang, len, colorStr, row, col) {
-        this.x = -x / 2; // Старт справа (из-за минусов и логики translate)
+        this.x = -x / 2;
         this.y = height / 2;
         this.tx = x;
         this.ty = y;
@@ -172,7 +170,7 @@
 
       move() {
         let q = maclaurinCosine(this.t);
-        this.t = constrain(this.t + 0.015, 0.0, 1.0); // Чуть быстрее
+        this.t = constrain(this.t + 0.015, 0.0, 1.0);
         this.counter += 1;
         this.x = lerp(this.x, this.tx, q);
         this.y = lerp(this.y, this.ty, q);
@@ -270,14 +268,14 @@
       cx = width;
       tcx = width / 2;
 
-      // Сброс параметров текста
       fadeAlpha = 1;
-      typeWriterIndex = 0;
-      readingTimer = 0;
+      leftTextProgress = 0;
+      rightTextProgress = 0;
+      readingPhase = 'typing';
       
-      // Формируем единую строку для эффекта печати, сохраняя переносы
       const item = items[currentIndex];
-      fullTextString = `${item.title}\n\n${item.author}\n\n${item.textLeft}\n\n${item.textRight}`;
+      leftFullText = `${item.title}\n\n${item.author}\n\n${item.textLeft}`;
+      rightFullText = item.textRight;
 
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
@@ -327,184 +325,6 @@
       }
     }
 
-    // Функция отрисовки текста "лесенкой" или блоками
-    function drawTypewriterText(textToDraw, maxWidth, startX, startY, lineHeight) {
-        const words = textToDraw.split(' ');
-        let line = '';
-        let y = startY;
-
-        for(let n = 0; n < words.length; n++) {
-            const testLine = line + words[n] + ' ';
-            const metrics = ctx.measureText(testLine);
-            const testWidth = metrics.width;
-            
-            // Обработка принудительных переносов строки (\n) внутри слов не нужна, 
-            // так как мы разбиваем по пробелам, но нужно учитывать \n в исходнике.
-            // Для простоты в этом коде мы предполагаем, что текст уже подготовлен.
-            // Чтобы работало идеально с \n, лучше разбить текст на параграфы заранее.
-            
-            if (testWidth > maxWidth && n > 0) {
-                ctx.fillText(line, startX, y);
-                line = words[n] + ' ';
-                y += lineHeight;
-            } else {
-                line = testLine;
-            }
-        }
-        ctx.fillText(line, startX, y);
-        return y + lineHeight; // Возвращаем конечную Y
-    }
-
-    function draw() {
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, width, height);
-
-      if (mode === 'gallery') {
-        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.15);
-        if (preRenderedCanvases[currentIndex]) {
-          ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
-        }
-      } else {
-        // Логика обновления (если не на паузе)
-        if (mode !== 'paused') {
-          frameCount++;
-          cx = lerp(cx, tcx, 0.1);
-
-          if (mode === 'knitting') {
-            stitches = stitches.filter(s => s.alive);
-            // Если все стежки долетели -> переходим к чтению
-            if (stitches.length === 0) {
-              mode = 'reading';
-              // Небольшая задержка перед началом печати текста
-              readingTimer = 30; 
-            }
-          } 
-          else if (mode === 'reading') {
-             // Картина становится прозрачной (80% прозрачности = 0.2 альфа)
-             if (fadeAlpha > 0.2) fadeAlpha -= 0.005;
-
-             // Печатаем текст
-             if (readingTimer > 0) {
-                 readingTimer--;
-             } else {
-                 if (typeWriterIndex < fullTextString.length) {
-                     // Печатаем по несколько символов за кадр для скорости
-                     typeWriterIndex += CHARS_PER_FRAME;
-                     if (typeWriterIndex > fullTextString.length) typeWriterIndex = fullTextString.length;
-                 } else {
-                     // Текст дописан, ждем немного и переключаем
-                     readingTimer = 120; // 2 секунды паузы
-                     if (readingTimer <= 0) { // Этот блок сработает в следующем кадре когда таймер истечет
-                         // Но так как мы внутри if, нам нужно управлять таймером иначе
-                     }
-                 }
-             }
-             
-             // Логика переключения после прочтения
-             if (typeWriterIndex >= fullTextString.length && readingTimer <= 0 && readingTimer != -1) {
-                 // Запускаем выезд картины
-                 tcx = -width;
-                 readingTimer = -1; // Флаг, что процесс пошел
-             }
-             
-             // Когда картина уехала
-             if (readingTimer === -1 && cx < -width/2) {
-                 startKnitting((currentIndex + 1) % items.length);
-             }
-          }
-        }
-
-        // === ОТРИСОВКА ===
-        
-        // 1. Рисуем картину и стежки (в одной системе координат)
-        ctx.save();
-        ctx.translate(cx, height / 2);
-        ctx.globalAlpha = fadeAlpha;
-        ctx.drawImage(finished, -width / 2, -height / 2);
-        
-        // Рисуем летающие стежки
-        for (let s of stitches) {
-          if (frameCount * 6 > s.id) {
-            if (mode === 'knitting') s.move();
-            s.show();
-          }
-        }
-        ctx.restore();
-        ctx.globalAlpha = 1.0;
-
-        // 2. Рисуем текст (если режим чтения)
-        if (mode === 'reading') {
-           ctx.fillStyle = '#FFFFFF';
-           // Размер шрифта подбираем динамически
-           const fontSize = Math.min(width / 40, 32); 
-           ctx.font = `${fontSize}px 'Caveat', cursive`;
-           ctx.textBaseline = 'top';
-
-           const visibleText = fullTextString.substring(0, typeWriterIndex);
-           
-           // Разбиваем текст на блоки как на скриншоте
-           const item = items[currentIndex];
-           
-           // Чтобы печаталось последовательно, нам нужно хитрее обрезать текст.
-           // Для упрощения: печатаем всё подряд, но выводим в разные зоны.
-           // Лучший вариант для эффекта "как на ПК": просто вывести видимый кусок большой строки.
-           // Но чтобы было красиво как на скрине, сделаем так:
-           
-           // Зона 1: Левая колонка (Title + Author + TextLeft)
-           // Зона 2: Правая колонка (TextRight)
-           
-           // Вычисляем смещения
-           const centerX = width / 2;
-           const centerY = height / 2;
-           const paintingWidth = height * 0.9; // Примерная ширина квадрата картины
-           const sideWidth = (width - paintingWidth) / 2 - 40; // Ширина текстового блока
-           
-           const leftX = 40;
-           const rightX = width - sideWidth - 40;
-           const topY = height * 0.15;
-           const lineHeight = fontSize * 1.3;
-
-           // Поскольку у нас одна переменная typeWriterIndex для всей строки,
-           // текст будет заполнять сначала левую часть, потом правую.
-           // Это создаст эффект, будто печатают слева направо через картину.
-           
-           // Чтобы было красивее, можно разделить индексы, но оставим простой вариант "потока".
-           
-           // Рисуем левую часть
-           // Нам нужно знать, сколько символов влезает в левый блок.
-           // Это сложно рассчитать точно без сложного движка.
-           // Поэтому сделаем проще: рисуем один блок текста по центру или два блока, 
-           // но печатаем их синхронно.
-           
-           // ВАРИАНТ "КАК НА СКРИНЕ":
-           // Просто выведем текст в две колонки.
-           
-           // Левая колонка
-           let currentStr = item.title + "\n\n" + item.author + "\n\n" + item.textLeft;
-           // Обрезаем текущую строку для левой колонки
-           let leftVisible = visibleText.slice(0, currentStr.length);
-           
-           // Правая колонка
-           let rightSource = item.textRight;
-           let rightStartIdx = Math.max(0, typeWriterIndex - currentStr.length);
-           let rightVisible = rightSource.slice(0, rightStartIdx);
-
-           // Рисуем слева
-           drawMultilineText(leftVisible, leftX, topY, sideWidth, lineHeight, fontSize);
-           
-           // Рисуем справа
-           drawMultilineText(rightVisible, rightX, topY, sideWidth, lineHeight, fontSize);
-           
-           // Курсор (мигающая палочка)
-           if (frameCount % 60 < 30 && typeWriterIndex < fullTextString.length) {
-               // Рисуем курсор в конце последнего напечатанного слова (упрощенно - просто мигаем)
-           }
-        }
-      }
-      requestAnimationFrame(draw);
-    }
-    
-    // Вспомогательная функция для рисования многострочного текста с переносами
     function drawMultilineText(text, x, y, maxWidth, lineHeight, fontSize) {
         if (!text) return;
         const paragraphs = text.split('\n');
@@ -529,12 +349,144 @@
                 }
             }
             ctx.fillText(line, x, curY);
-            curY += lineHeight; // Отступ после абзаца
+            curY += lineHeight;
         }
     }
 
-    // УПРАВЛЕНИЕ
-    
+    // Получить координаты конца текста для курсора
+    function getTextEndPosition(text, x, y, maxWidth, lineHeight, fontSize) {
+        if (!text) return { x: x, y: y };
+        const paragraphs = text.split('\n');
+        let curY = y;
+        let lastLine = '';
+        
+        for (let p of paragraphs) {
+            const words = p.split(' ');
+            let line = '';
+            
+            for(let n = 0; n < words.length; n++) {
+                const testLine = line + words[n] + ' ';
+                const metrics = ctx.measureText(testLine);
+                const testWidth = metrics.width;
+                if (testWidth > maxWidth && n > 0) {
+                    line = words[n] + ' ';
+                    curY += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            lastLine = line;
+            curY += lineHeight;
+        }
+        
+        const endX = x + ctx.measureText(lastLine).width;
+        return { x: endX, y: curY - lineHeight / 2 };
+    }
+
+    function draw() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, width, height);
+
+      if (mode === 'gallery') {
+        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.15);
+        if (preRenderedCanvases[currentIndex]) {
+          ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
+        }
+      } else {
+        if (mode !== 'paused') {
+          frameCount++;
+          cx = lerp(cx, tcx, 0.1);
+
+          if (mode === 'knitting') {
+            stitches = stitches.filter(s => s.alive);
+            if (stitches.length === 0) {
+              mode = 'reading';
+              readingStartTime = performance.now();
+            }
+          } 
+          else if (mode === 'reading') {
+             if (fadeAlpha > 0.2) fadeAlpha -= 0.005;
+
+             const now = performance.now();
+             const elapsed = now - readingStartTime;
+
+             if (readingPhase === 'typing') {
+                 const progress = Math.min(elapsed / TYPING_DURATION, 1);
+                 
+                 // Печатаем левый и правый текст синхронно
+                 leftTextProgress = Math.floor(progress * leftFullText.length);
+                 rightTextProgress = Math.floor(progress * rightFullText.length);
+                 
+                 if (progress >= 1) {
+                     leftTextProgress = leftFullText.length;
+                     rightTextProgress = rightFullText.length;
+                     readingPhase = 'waiting';
+                     waitStartTime = now;
+                 }
+             } else if (readingPhase === 'waiting') {
+                 if (now - waitStartTime > WAIT_AFTER_TYPING) {
+                     tcx = -width;
+                 }
+                 if (cx < -width / 2) {
+                     startKnitting((currentIndex + 1) % items.length);
+                 }
+             }
+          }
+        }
+
+        // Отрисовка картины и стежков
+        ctx.save();
+        ctx.translate(cx, height / 2);
+        ctx.globalAlpha = fadeAlpha;
+        ctx.drawImage(finished, -width / 2, -height / 2);
+        
+        for (let s of stitches) {
+          if (frameCount * 6 > s.id) {
+            if (mode === 'knitting') s.move();
+            s.show();
+          }
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1.0;
+
+        // Отрисовка текста с курсором
+        if (mode === 'reading') {
+           const fontSize = Math.min(width / 45, 28);
+           ctx.font = `${fontSize}px 'Caveat', cursive`;
+           ctx.textBaseline = 'top';
+
+           const centerX = width / 2;
+           const paintingWidth = height * 0.85;
+           const sideWidth = (width - paintingWidth) / 2 - 60;
+           
+           const leftX = 50;
+           const rightX = width - sideWidth - 50;
+           const topY = height * 0.12;
+           const lineHeight = fontSize * 1.4;
+
+           const leftVisible = leftFullText.substring(0, leftTextProgress);
+           const rightVisible = rightFullText.substring(0, rightTextProgress);
+
+           drawMultilineText(leftVisible, leftX, topY, sideWidth, lineHeight, fontSize);
+           drawMultilineText(rightVisible, rightX, topY, sideWidth, lineHeight, fontSize);
+           
+           // Мигающий курсор
+           if (readingPhase === 'typing' && frameCount % 60 < 30) {
+               ctx.fillStyle = '#FFFFFF';
+               
+               // Курсор для левого текста
+               const leftEnd = getTextEndPosition(leftVisible, leftX, topY, sideWidth, lineHeight, fontSize);
+               ctx.fillRect(leftEnd.x + 2, leftEnd.y - fontSize * 0.3, 3, fontSize * 1.2);
+               
+               // Курсор для правого текста
+               const rightEnd = getTextEndPosition(rightVisible, rightX, topY, sideWidth, lineHeight, fontSize);
+               ctx.fillRect(rightEnd.x + 2, rightEnd.y - fontSize * 0.3, 3, fontSize * 1.2);
+           }
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+
     window.addEventListener('wheel', (event) => {
       event.preventDefault();
       if (mode !== 'gallery' || wheelLock) return;
@@ -550,7 +502,6 @@
       targetGalleryOffsetY = 0;
     }, { passive: false });
 
-    // Клик: Пауза / Старт / Продолжить
     window.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       
@@ -558,7 +509,6 @@
         enterFullscreen();
         startKnitting(currentIndex);
       } else if (mode === 'paused') {
-        // Возврат из паузы в тот режим, где были
         mode = (fadeAlpha < 1) ? 'reading' : 'knitting';
         if (mode === 'knitting') currentAudio.play().catch(() => {});
       } else if (mode === 'knitting' || mode === 'reading') {
@@ -567,7 +517,6 @@
       }
     });
 
-    // Esc: выход в галерею
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && mode !== 'gallery') {
         exitToGallery();
