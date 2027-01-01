@@ -23,6 +23,8 @@
       display: block;
       cursor: pointer;
     }
+    /* Скрываем курсор во время показа */
+    body.hide-cursor { cursor: none; }
   </style>
 </head>
 <body>
@@ -38,23 +40,28 @@
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
+    // КОНФИГУРАЦИЯ (Без внешних файлов для надежности)
     const items = [
-      { img: 'pattern1.jpg', audio: 'music1.mp3' },
-      { img: 'pattern2.jpg', audio: 'music2.mp3' },
-      { img: 'pattern3.jpg', audio: 'music3.mp3' }
+      { title: "Abstract Composition I", author: "Digital Artist", year: "2024", type: 'abstract' },
+      { title: "Geometric Harmony", author: "Code Weaver", year: "2025", type: 'geometric' },
+      { title: "Fluid Dynamics", author: "Algorithmic Mind", year: "2026", type: 'fluid' }
     ];
 
-    let descriptions = ["", "", ""];
+    const descriptions = [
+      "An exploration of color and form through digital knitting. The interplay of warm and cool tones creates a sense of depth and movement, mimicking the organic flow of traditional textiles reimagined in a virtual space.",
+      "Structured patterns emerge from chaos. This piece represents the intersection of mathematics and art, where rigid grids are softened by the texture of simulated yarn. A meditation on order within complexity.",
+      "Capturing the ephemeral nature of liquid motion frozen in thread. The swirling patterns evoke ocean currents and wind streams, translated into a tactile visual language that bridges the gap between screen and fabric."
+    ];
+
     let patternData = [];
     let preRenderedCanvases = [];
     
-    let currentAudio = new Audio();
-    currentAudio.loop = true;
+    let currentAudio = null; // Аудио отключено для демо, чтобы не было ошибок
 
     let stitches = [];
     const BASE_COLS = 120;
 
-    let mode = 'loading';
+    let mode = 'gallery'; // Сразу в галерею
     let currentIndex = 0;
     
     let galleryOffsetY = 0;
@@ -64,11 +71,10 @@
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
-    let nextTimer = null;
     
     let typewriter = null;
-    let readingStartTime = 0;
 
+    // ~1 минута вязки
     const STEPS_PER_FRAME = 4;
 
     const lerp = (a, b, t) => a + (b - a) * t;
@@ -245,6 +251,44 @@
       }
     }
 
+    // Генерация абстрактных узоров вместо загрузки картинок
+    function generatePatternData(type, index) {
+      const cols = BASE_COLS;
+      const rows = Math.max(60, Math.round(cols * (window.innerHeight / window.innerWidth))); // Примерное соотношение
+      
+      const off = document.createElement('canvas');
+      off.width = cols;
+      off.height = rows;
+      const octx = off.getContext('2d');
+      
+      // Рисуем разный шум/узор в зависимости от типа
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          let r, g, b;
+          if (type === 'abstract') {
+            r = Math.sin(x * 0.1 + index) * 127 + 128;
+            g = Math.cos(y * 0.1 + index) * 127 + 128;
+            b = Math.sin((x+y) * 0.05) * 127 + 128;
+          } else if (type === 'geometric') {
+            const val = ((x + y) % 40 < 20) ? 255 : 50;
+            r = val; g = val * 0.8; b = val * 0.6;
+          } else {
+            const dist = Math.sqrt((x-cols/2)**2 + (y-rows/2)**2);
+            const val = Math.sin(dist * 0.2 - index * 2) * 127 + 128;
+            r = val; g = val; b = 255 - val;
+          }
+          octx.fillStyle = `rgb(${r},${g},${b})`;
+          octx.fillRect(x, y, 1, 1);
+        }
+      }
+      
+      return {
+        data: octx.getImageData(0, 0, cols, rows),
+        cols: cols,
+        rows: rows
+      };
+    }
+
     function buildPreRenderedCanvas(item) {
       if (!item) return null;
       const { data: imgData, cols, rows } = item;
@@ -288,66 +332,20 @@
       return c;
     }
 
-    async function loadAssets() {
-      const textPromises = items.map((_, index) => 
-        fetch(`${index + 1}.txt`)
-          .then(response => response.text())
-          .catch(err => {
-             console.warn(`Failed to load ${index+1}.txt, using fallback.`);
-             return `Description for painting ${index + 1}.\nUnknown Author\nUnknown Year`;
-          })
-      );
-
-      const imgPromises = items.map(item => {
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            const aspect = img.height / img.width;
-            const cols = BASE_COLS;
-            const rows = Math.max(60, Math.round(cols * aspect));
-            
-            const off = document.createElement('canvas');
-            off.width = cols;
-            off.height = rows;
-            const octx = off.getContext('2d');
-            octx.drawImage(img, 0, 0, cols, rows);
-            
-            resolve({
-              data: octx.getImageData(0, 0, cols, rows),
-              cols: cols,
-              rows: rows
-            });
-          };
-          img.onerror = () => resolve(null);
-          img.src = item.img;
-        });
-      });
-
-      const [texts, images] = await Promise.all([Promise.all(textPromises), Promise.all(imgPromises)]);
-      
-      descriptions = texts;
-      patternData = images;
+    function initAssets() {
+      patternData = items.map((item, i) => generatePatternData(item.type, i));
       preRenderedCanvases = patternData.map(item => buildPreRenderedCanvas(item));
-      
-      mode = 'gallery';
       requestAnimationFrame(draw);
     }
 
-    function playAudioFor(index) {
-      currentAudio.pause();
-      currentAudio.src = items[index].audio;
-      currentAudio.currentTime = 0;
-      currentAudio.play().catch(() => {}); 
-    }
-
     function startKnitting(index) {
-      clearTimeout(nextTimer);
       currentIndex = index;
       mode = 'knitting';
       frameCount = 0;
       cx = width;
       tcx = width / 2;
       galleryOffsetY = 0;
+      document.body.classList.add('hide-cursor');
 
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
@@ -377,26 +375,15 @@
           stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol, cols));
         }
       }
-
-      playAudioFor(currentIndex);
-    }
-
-    function enterFullscreen() {
-      const el = document.documentElement;
-      if (!document.fullscreenElement) {
-        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-      }
     }
 
     function exitToGallery() {
-      clearTimeout(nextTimer);
-      currentAudio.pause();
       stitches = [];
       mode = 'gallery';
       galleryOffsetY = 0;
       targetGalleryOffsetY = 0;
       typewriter = null;
+      document.body.classList.remove('hide-cursor');
       if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
       }
@@ -411,14 +398,18 @@
         if (preRenderedCanvases[currentIndex]) {
           ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
         }
+        
+        // Подсказка в галерее
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.font = '24px "Caveat"';
+        ctx.textAlign = 'center';
+        ctx.fillText("Click to start knitting", width/2, height - 50);
       } 
       else if (mode === 'reading') {
-        // Картина уходит вверх СИНХРОННО с написанием текста
         const progress = typewriter ? typewriter.getProgress() : 0;
         const maxUpwardShift = height * 1.2;
         galleryOffsetY = -maxUpwardShift * progress;
 
-        // Рисуем картину (она уезжает вверх)
         if (preRenderedCanvases[currentIndex]) {
           ctx.save();
           ctx.translate(0, galleryOffsetY);
@@ -426,7 +417,6 @@
           ctx.restore();
         }
 
-        // Рисуем текст
         if (typewriter) {
           typewriter.update();
         }
@@ -436,7 +426,6 @@
           frameCount++;
           cx = lerp(cx, tcx, 0.05);
           
-          const currentCols = patternData[currentIndex] ? patternData[currentIndex].cols : BASE_COLS;
           let stepsProcessed = 0;
           while (stepsProcessed < STEPS_PER_FRAME && stitches.length > 0) {
             const s = stitches[0];
@@ -474,11 +463,9 @@
     }
 
     function startReadingMode() {
-      const descText = descriptions[currentIndex] || "Description not available.";
-      const rawTitle = items[currentIndex].img.replace(/\.[^/.]+$/, "");
-      const title = rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1);
-      
-      const fullText = `${title}\n\n${descText}`;
+      const descText = descriptions[currentIndex] || "";
+      const item = items[currentIndex];
+      const fullText = `${item.title}\n${item.author}, ${item.year}\n\n${descText}`;
 
       const maxWidth = width * 0.7;
       const startX = (width - maxWidth) / 2;
@@ -510,25 +497,19 @@
     window.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       if (mode === 'gallery') {
-        enterFullscreen();
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        }
         startKnitting(currentIndex);
       } else if (mode === 'knitting') {
         mode = 'paused';
-        currentAudio.pause();
       } else if (mode === 'paused') {
         mode = 'knitting';
-        currentAudio.play().catch(() => {});
       }
     });
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && mode !== 'gallery') {
-        exitToGallery();
-      }
-    });
-
-    document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement && mode !== 'gallery') {
         exitToGallery();
       }
     });
@@ -539,13 +520,14 @@
       if (patternData.length > 0) {
         preRenderedCanvases = patternData.map(item => buildPreRenderedCanvas(item));
       }
-      if (mode === 'knitting' || mode === 'waiting') {
+      if (mode === 'knitting') {
         tcx = width / 2;
         cx = width / 2;
       }
     });
 
-    loadAssets();
+    // Запуск без ожидания загрузки файлов
+    initAssets();
   </script>
 </body>
 </html>
