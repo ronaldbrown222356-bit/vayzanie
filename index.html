@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Вязаная галерея</title>
-  <!-- Подключаем красивый рукописный шрифт -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
@@ -18,7 +17,7 @@
       overflow: hidden;
       background-color: #000;
       user-select: none;
-      font-family: 'Caveat', cursive; /* Шрифт по умолчанию */
+      font-family: 'Caveat', cursive;
     }
     canvas {
       display: block;
@@ -33,58 +32,44 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
-    // Буферный канвас для готовой вязки
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
 
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
-    // Конфигурация
     const items = [
       { img: 'pattern1.jpg', audio: 'music1.mp3' },
       { img: 'pattern2.jpg', audio: 'music2.mp3' },
       { img: 'pattern3.jpg', audio: 'music3.mp3' }
     ];
 
-    // Данные будут загружены из txt файлов
-    let descriptions = ["", "", ""]; 
+    let descriptions = ["", "", ""];
     let patternData = [];
-    let preRenderedCanvases = []; 
+    let preRenderedCanvases = [];
     
     let currentAudio = new Audio();
     currentAudio.loop = true;
 
     let stitches = [];
-    const rows = 120;
-    const cols = 120;
+    const BASE_COLS = 120;
 
-    // Состояния: 'gallery', 'knitting', 'paused', 'waiting', 'reading' (чтение текста)
     let mode = 'loading';
     let currentIndex = 0;
     
-    // Переменные для анимации ухода картины
     let galleryOffsetY = 0;
     let targetGalleryOffsetY = 0;
     let wheelLock = false;
 
-    // Переменные для движения камеры при вязке
     let cx = width;
     let tcx = width / 2;
-    
     let frameCount = 0;
     let nextTimer = null;
     
-    // Объект для эффекта печатной машинки/пера
     let typewriter = null;
+    let readingStartTime = 0;
 
-    // НАСТРОЙКА СКОРОСТИ ВЯЗКИ
-    // Чтобы вязка длилась ~60 секунд (1 минута):
-    // У нас 120 * 120 = 14400 стежков.
-    // 14400 стежков / 60 сек = 240 стежков в секунду.
-    // При 60 FPS это 4 стежка за кадр.
-    // Параметр ниже определяет, сколько стежков обрабатывать за один вызов draw()
-    const STEPS_PER_FRAME = 4; 
+    const STEPS_PER_FRAME = 4;
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -111,7 +96,7 @@
     }
 
     class Stitch {
-      constructor(x, y, ang, len, colorStr, row, col) {
+      constructor(x, y, ang, len, colorStr, row, col, cols) {
         this.x = -x / 2;
         this.y = height / 2;
         this.tx = x;
@@ -180,7 +165,6 @@
       }
     }
 
-    // Класс для эффекта пишущего пера
     class Typewriter {
       constructor(text, x, y, maxWidth, lineHeight, fontSize, onComplete) {
         this.text = text;
@@ -195,66 +179,76 @@
         this.charIndex = 0;
         this.lines = [];
         this.finished = false;
+        this.totalChars = 0;
+        this.writtenChars = 0;
         
-        // Разбиваем текст на строки
         this.wrapText();
+        this.totalChars = this.lines.reduce((sum, line) => sum + line.length, 0);
       }
 
       wrapText() {
-        const words = this.text.split(' ');
-        let line = '';
-        
-        for(let n = 0; n < words.length; n++) {
-          const testLine = line + words[n] + ' ';
-          const metrics = ctx.measureText(testLine);
-          const testWidth = metrics.width;
-          
-          if (testWidth > this.maxWidth && n > 0) {
-            this.lines.push(line);
-            line = words[n] + ' ';
-          } else {
-            line = testLine;
+        const paragraphs = this.text.split('\n');
+        for (const paragraph of paragraphs) {
+          if (paragraph.trim() === '') {
+            this.lines.push('');
+            continue;
           }
+          const words = paragraph.split(' ');
+          let line = '';
+          for (let n = 0; n < words.length; n++) {
+            const testLine = line + words[n] + ' ';
+            const metrics = ctx.measureText(testLine);
+            if (metrics.width > this.maxWidth && n > 0) {
+              this.lines.push(line);
+              line = words[n] + ' ';
+            } else {
+              line = testLine;
+            }
+          }
+          this.lines.push(line);
         }
-        this.lines.push(line);
       }
 
       update() {
         if (this.finished) return;
 
-        // Рисуем уже написанный текст
         ctx.fillStyle = '#FFF';
         ctx.font = `${this.fontSize}px 'Caveat'`;
         ctx.textBaseline = 'top';
 
-        // Отрисовываем полные строки
         for (let i = 0; i < this.currentLine; i++) {
-           ctx.fillText(this.lines[i], this.x, this.y + i * this.lineHeight);
+          ctx.fillText(this.lines[i], this.x, this.y + i * this.lineHeight);
         }
 
-        // Отрисовываем текущую строку частично
         if (this.currentLine < this.lines.length) {
-            const currentString = this.lines[this.currentLine];
-            const subString = currentString.substring(0, this.charIndex);
-            ctx.fillText(subString, this.x, this.y + this.currentLine * this.lineHeight);
-            
-            // Логика добавления букв (замедляем процесс)
-            if (frameCount % 3 === 0) { // Каждые 3 кадра добавляем букву
-                this.charIndex++;
-                if (this.charIndex > currentString.length) {
-                    this.charIndex = 0;
-                    this.currentLine++;
-                    if (this.currentLine >= this.lines.length) {
-                        this.finished = true;
-                        if (this.onComplete) this.onComplete();
-                    }
-                }
+          const currentString = this.lines[this.currentLine];
+          const subString = currentString.substring(0, this.charIndex);
+          ctx.fillText(subString, this.x, this.y + this.currentLine * this.lineHeight);
+          
+          if (frameCount % 2 === 0) {
+            this.charIndex++;
+            this.writtenChars++;
+            if (this.charIndex > currentString.length) {
+              this.charIndex = 0;
+              this.currentLine++;
+              if (this.currentLine >= this.lines.length) {
+                this.finished = true;
+                if (this.onComplete) this.onComplete();
+              }
             }
+          }
         }
+      }
+
+      getProgress() {
+        return this.totalChars > 0 ? this.writtenChars / this.totalChars : 0;
       }
     }
 
-    function buildPreRenderedCanvas(imgData) {
+    function buildPreRenderedCanvas(item) {
+      if (!item) return null;
+      const { data: imgData, cols, rows } = item;
+      
       const c = document.createElement('canvas');
       c.width = width;
       c.height = height;
@@ -265,7 +259,7 @@
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
           let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
-          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.05);
           let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
           let len = 1.66 * height / rows;
 
@@ -294,42 +288,46 @@
       return c;
     }
 
-    // Загрузка изображений и текстовых описаний
     async function loadAssets() {
-      // 1. Загружаем тексты
       const textPromises = items.map((_, index) => 
         fetch(`${index + 1}.txt`)
           .then(response => response.text())
           .catch(err => {
-             console.warn(`Не удалось загрузить ${index+1}.txt, используется заглушка.`);
-             return `Description for painting ${index + 1}.\nArtist Name\nYear 202X`;
+             console.warn(`Failed to load ${index+1}.txt, using fallback.`);
+             return `Description for painting ${index + 1}.\nUnknown Author\nUnknown Year`;
           })
       );
 
-      // 2. Загружаем картинки
       const imgPromises = items.map(item => {
         return new Promise((resolve) => {
           const img = new Image();
           img.onload = () => {
-            const off = document.createElement('canvas');
             const aspect = img.height / img.width;
+            const cols = BASE_COLS;
+            const rows = Math.max(60, Math.round(cols * aspect));
+            
+            const off = document.createElement('canvas');
             off.width = cols;
-            off.height = Math.max(rows, Math.round(cols * aspect));
+            off.height = rows;
             const octx = off.getContext('2d');
-            octx.drawImage(img, 0, 0, off.width, off.height);
-            resolve(octx.getImageData(0, 0, off.width, off.height));
+            octx.drawImage(img, 0, 0, cols, rows);
+            
+            resolve({
+              data: octx.getImageData(0, 0, cols, rows),
+              cols: cols,
+              rows: rows
+            });
           };
           img.onerror = () => resolve(null);
           img.src = item.img;
         });
       });
 
-      // Ждем всё вместе
       const [texts, images] = await Promise.all([Promise.all(textPromises), Promise.all(imgPromises)]);
       
       descriptions = texts;
       patternData = images;
-      preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+      preRenderedCanvases = patternData.map(item => buildPreRenderedCanvas(item));
       
       mode = 'gallery';
       requestAnimationFrame(draw);
@@ -349,16 +347,21 @@
       frameCount = 0;
       cx = width;
       tcx = width / 2;
+      galleryOffsetY = 0;
 
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
       stitches = [];
 
-      const imgData = patternData[currentIndex];
+      const item = patternData[currentIndex];
+      if (!item) return;
+      
+      const { data: imgData, cols, rows } = item;
+
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
           let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
-          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.05);
           let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
           let len = 1.66 * height / rows;
 
@@ -371,7 +374,7 @@
           }
           let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
           let scol = (row % 2) ? (cols - col) : col;
-          stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
+          stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol, cols));
         }
       }
 
@@ -404,121 +407,91 @@
       ctx.fillRect(0, 0, width, height);
 
       if (mode === 'gallery') {
-        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.05); // Более плавная прокрутка
+        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.15);
         if (preRenderedCanvases[currentIndex]) {
           ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
         }
       } 
       else if (mode === 'reading') {
-         // Режим чтения: показываем предыдущую картину (которая уехала вверх или исчезла)
-         // Или просто черный фон, как просили.
-         // Если нужно, чтобы картина была видна сверху, раскомментируйте строки ниже:
-         /*
-         ctx.save();
-         ctx.translate(0, galleryOffsetY); // Она должна быть высоко
-         if (preRenderedCanvases[(currentIndex - 1 + items.length) % items.length]) {
-            ctx.drawImage(preRenderedCanvases[(currentIndex - 1 + items.length) % items.length], 0, 0);
-         }
-         ctx.restore();
-         */
-         
-         // Рисуем текст
-         if (typewriter) {
-             typewriter.update();
-         }
+        // Картина уходит вверх СИНХРОННО с написанием текста
+        const progress = typewriter ? typewriter.getProgress() : 0;
+        const maxUpwardShift = height * 1.2;
+        galleryOffsetY = -maxUpwardShift * progress;
+
+        // Рисуем картину (она уезжает вверх)
+        if (preRenderedCanvases[currentIndex]) {
+          ctx.save();
+          ctx.translate(0, galleryOffsetY);
+          ctx.drawImage(preRenderedCanvases[currentIndex], 0, 0);
+          ctx.restore();
+        }
+
+        // Рисуем текст
+        if (typewriter) {
+          typewriter.update();
+        }
       }
       else {
-        // Knitting or Waiting
-        
         if (mode === 'knitting') {
           frameCount++;
-          cx = lerp(cx, tcx, 0.05); // Плавное движение камеры
+          cx = lerp(cx, tcx, 0.05);
           
-          // Обрабатываем несколько стежков за кадр для ускорения до 1 минуты
+          const currentCols = patternData[currentIndex] ? patternData[currentIndex].cols : BASE_COLS;
           let stepsProcessed = 0;
-          while(stepsProcessed < STEPS_PER_FRAME && stitches.length > 0) {
-             const s = stitches[0];
-             if (frameCount * 6 > s.id) {
-                 s.move();
-                 if (!s.alive) stitches.shift(); // Удаляем только если закончил
-                 else break; // Если еще жив, ждем следующего кадра (оптимизация)
-             } else {
-                 break;
-             }
-             stepsProcessed++;
+          while (stepsProcessed < STEPS_PER_FRAME && stitches.length > 0) {
+            const s = stitches[0];
+            if (frameCount * 6 > s.id) {
+              s.move();
+              if (!s.alive) stitches.shift();
+              else break;
+            } else {
+              break;
+            }
+            stepsProcessed++;
           }
-          // Фильтруем мертвые, если они накопились
           stitches = stitches.filter(s => s.alive);
 
           if (stitches.length === 0) {
-            // Вязка закончена. Начинаем переход к чтению.
-            mode = 'transition_up';
-            galleryOffsetY = 0;
-            targetGalleryOffsetY = -height * 1.5; // Улетает вверх
-            
-            // Ждем пока улетит (примерно 1.5 сек), потом включаем текст
-            setTimeout(() => {
-                startReadingMode();
-            }, 1500);
+            mode = 'reading';
+            startReadingMode();
           }
-        } 
-        else if (mode === 'transition_up') {
-             galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.05);
-        }
-        else if (mode === 'waiting') {
-          cx = lerp(cx, tcx, 0.1);
         }
 
-        // Рисуем сам процесс вязки (если не режим чтения)
-        if (mode !== 'reading' && mode !== 'transition_up') {
-            ctx.save();
-            ctx.translate(cx, height / 2);
-            ctx.drawImage(finished, -width / 2, -height / 2);
+        if (mode !== 'reading') {
+          ctx.save();
+          ctx.translate(cx, height / 2);
+          ctx.drawImage(finished, -width / 2, -height / 2);
 
-            for (let s of stitches) {
-              if (frameCount * 6 > s.id) {
-                if (mode === 'knitting') s.show(); // Показываем летящие стежки
-              }
+          for (let s of stitches) {
+            if (frameCount * 6 > s.id) {
+              if (mode === 'knitting') s.show();
             }
-            ctx.restore();
+          }
+          ctx.restore();
         }
       }
       requestAnimationFrame(draw);
     }
 
     function startReadingMode() {
-        mode = 'reading';
-        // Создаем эффект письма для текущей картины (индекс уже переключен или будет переключен?)
-        // Логика: мы только что закончили картину currentIndex.
-        // Теперь показываем описание ДЛЯ НЕЁ.
-        
-        const descText = descriptions[currentIndex] || "No description available.";
-        const title = items[currentIndex].img.split('.')[0].toUpperCase(); // Примерное название из имени файла
-        
-        // Формируем красивый текст
-        const fullText = `${title}\n\n${descText}`;
+      const descText = descriptions[currentIndex] || "Description not available.";
+      const rawTitle = items[currentIndex].img.replace(/\.[^/.]+$/, "");
+      const title = rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1);
+      
+      const fullText = `${title}\n\n${descText}`;
 
-        // Центрируем текст
-        const maxWidth = width * 0.6;
-        const startX = (width - maxWidth) / 2;
-        const startY = height * 0.2;
+      const maxWidth = width * 0.7;
+      const startX = (width - maxWidth) / 2;
+      const startY = height * 0.2;
 
-        typewriter = new Typewriter(fullText, startX, startY, maxWidth, 40, 32, () => {
-            // Когда текст дописан
-            setTimeout(() => {
-                // Переход к следующей картине
-                const nextIdx = (currentIndex + 1) % items.length;
-                
-                // Сбрасываем позицию для новой картины (она появится снизу или просто заменится)
-                galleryOffsetY = height; // Новая картина начнет выезд снизу (если бы мы делали слайдшоу)
-                // Но у нас логика вязки. Просто сбрасываем offsetY для чистоты, хотя она скрыта
-                
-                startKnitting(nextIdx);
-            }, 4000); // Даем 4 секунды почитать после окончания письма
-        });
+      typewriter = new Typewriter(fullText, startX, startY, maxWidth, 42, 34, () => {
+        setTimeout(() => {
+          const nextIdx = (currentIndex + 1) % items.length;
+          startKnitting(nextIdx);
+        }, 3000);
+      });
     }
 
-    // Колёсико мыши
     window.addEventListener('wheel', (event) => {
       event.preventDefault();
       if (mode !== 'gallery' || wheelLock) return;
@@ -534,7 +507,6 @@
       targetGalleryOffsetY = 0;
     }, { passive: false });
 
-    // Клик мышью
     window.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       if (mode === 'gallery') {
@@ -565,7 +537,7 @@
       width = canvas.width = finished.width = window.innerWidth;
       height = canvas.height = finished.height = window.innerHeight;
       if (patternData.length > 0) {
-        preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+        preRenderedCanvases = patternData.map(item => buildPreRenderedCanvas(item));
       }
       if (mode === 'knitting' || mode === 'waiting') {
         tcx = width / 2;
@@ -573,7 +545,6 @@
       }
     });
 
-    // Запуск
     loadAssets();
   </script>
 </body>
