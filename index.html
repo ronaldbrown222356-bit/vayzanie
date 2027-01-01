@@ -49,19 +49,39 @@
       flex: 0 0 100vw; width: 100vw; height: 100%;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      grid-template-rows: 1fr 1fr;
-      padding: 100px 50px 50px 50px;
-      gap: 20px;
+      grid-template-rows: 38% 24% 38%;
+      padding: 0 50px;
+      gap: 0;
     }
 
     .card-slot { display: flex; }
-    .card-slot.top-left { justify-content: flex-start; align-items: center; }
-    .card-slot.top-right { justify-content: flex-end; align-items: center; }
-    .card-slot.bottom-left { justify-content: flex-start; align-items: center; }
-    .card-slot.bottom-right { justify-content: flex-end; align-items: center; }
+    .card-slot.top-left { 
+      justify-content: flex-start; 
+      align-items: center;
+      grid-row: 1;
+      grid-column: 1;
+    }
+    .card-slot.top-right { 
+      justify-content: flex-end; 
+      align-items: center;
+      grid-row: 1;
+      grid-column: 2;
+    }
+    .card-slot.bottom-left { 
+      justify-content: flex-start; 
+      align-items: center;
+      grid-row: 3;
+      grid-column: 1;
+    }
+    .card-slot.bottom-right { 
+      justify-content: flex-end; 
+      align-items: center;
+      grid-row: 3;
+      grid-column: 2;
+    }
 
     .card {
-      width: 620px; height: 420px;
+      width: 620px; height: 340px;
       background: rgba(255,255,255,0.04);
       border: 2px solid rgba(255,255,255,0.2);
       border-radius: 18px; padding: 30px;
@@ -94,7 +114,7 @@
       gap: 6px; pointer-events: none;
     }
     #logoContainer img {
-      max-height: 40vh; width: auto; object-fit: contain;
+      max-height: 28vh; width: auto; object-fit: contain;
     }
 
     #marquee {
@@ -164,20 +184,20 @@
       { 
         img: 'pattern1.jpg', audio: 'music1.mp3',
         title: 'The Kiss', author: 'Gustav Klimt', year: '1907-1908',
-        textLeft: 'The most famous work by Austrian artist Gustav Klimt, this painting represents the pinnacle of his "Golden Phase." It depicts a couple in love, locked in a tender embrace at the edge of a flower-strewn meadow against a backdrop of radiant gold. The figures are draped in opulent, ornate garments: the man\'s attire is adorned with bold, geometric rectangles, while the woman\'s dress features fluid circles and floral motifs.',
-        textRight: 'The painting symbolizes the triumph of love, sensuality, and harmony. To achieve a shimmering effect, the artist incorporated actual gold leaf. The original piece is housed in the Belvedere Gallery in Vienna.'
+        textLeft: 'Completed in 1908, The Kiss is far more than a romantic Art Nouveau icon—it was an act of artistic rebellion and a financial turning point for Gustav Klimt. Following a massive public scandal over his controversial ceiling paintings for the University of Vienna, which conservative critics slammed as "pornographic," Klimt retreated into his "Golden Period". Drawing on his father\'s background as a goldsmith and inspired by Byzantine mosaics in Ravenna, he applied real gold leaf to a massive square canvas. When it debuted at the 1908 Kunstschau exhibition in Vienna, it was still unfinished, yet the Austrian state immediately purchased it for an unprecedented 25,000 crowns (roughly $240,000 today)—five times the highest price ever paid for a painting in Austria at the time.',
+        textRight: 'Today, it is a legally protected national treasure at Vienna\'s Belvedere Museum and can never be sold. However, given that Klimt\'s portraits have shattered auction records—including Portrait of Elisabeth Lederer reaching $236.4 million in 2025—art market experts estimate that if The Kiss ever hit the open market, it would easily command between $400 million and $800 million.'
       },
       { 
         img: 'pattern2.jpg', audio: 'music2.mp3',
         title: 'The Scream', author: 'Edvard Munch', year: '1893',
-        textLeft: 'An iconic work by Norwegian artist Edvard Munch, which has become one of the primary symbols of Expressionism and human despair. Set against a backdrop of a blood-red sunset and a somber fjord, the painting depicts a figure with a face contorted in horror, hands pressed over their ears. The undulating lines of the sky and water intensify the sense of anxiety, panic, and inner turmoil.',
-        textRight: 'According to the artist himself, he was inspired to create the painting during a walk at sunset, when he suddenly perceived an "infinite scream passing through nature." Munch produced four versions of this composition, using various techniques.'
+        textLeft: 'Painted in 1893, Edvard Munch\'s The Scream was born out of a real panic attack during an evening walk overlooking Oslo, where the artist felt "an infinite scream passing through nature". Far from being a single canvas, Munch created four distinct versions in oil, tempera, and pastel, alongside lithographs. The artwork\'s modern history reads like a Hollywood heist thriller: one version was stolen from the National Gallery in Oslo in 1994 during the Winter Olympics (thieves left a cheeky note thanking staff for poor security), and another was taken at gunpoint from the Munch Museum in 2004, remaining missing for two years before police recovered it.',
+        textRight: 'On the financial front, the 1895 pastel version—the only one in private hands, featuring a poem inscribed by Munch on the frame—made history at Sotheby\'s New York in May 2012. After a fierce 12-minute bidding war, financier Leon Black bought it for $119.9 million, setting a world auction record at the time. Today, the image transcends high art, serving as the direct visual inspiration for the Ghostface mask in the Scream horror franchise and the universal emoji.'
       },
       { 
         img: 'pattern3.jpg', audio: 'music3.mp3',
         title: 'The Starry Night', author: 'Vincent van Gogh', year: '1889',
-        textLeft: 'One of the most recognizable masterpieces of Post-Impressionism, painted by Vincent van Gogh during his stay at an asylum in Saint-Rémy-de-Provence. The painting depicts the view from his room\'s window before dawn, augmented by an imagined scene of a quiet village below.',
-        textRight: 'Dynamic, swirling brushstrokes create the impression of a living, pulsating sky filled with bright stars and a radiant crescent moon. In the foreground, a dark cypress tree reaches upward, visually connecting the earth to the cosmos. The canvas is noted for its profound emotional depth and is housed in the Museum of Modern Art (MoMA) in New York City.'
+        textLeft: 'Despite being arguably the most famous painting in modern history, Vincent van Gogh considered The Starry Night a "failure". Painted in June 1889 inside the Saint-Paul-de-Mausole asylum in southern France—shortly after he famously mutilated his own ear—the scene was not painted at night. Van Gogh was barred from painting in his bedroom, so he worked from memory during the day, merging the view from his iron-barred window with an idealized Dutch village from his homeland.',
+        textRight: 'Astrophysicists and fluid dynamicists have since discovered something extraordinary: the swirling sky isn\'t random madness, as Van Gogh\'s brushwork mathematically mirrors Kolmogorov turbulence, a complex physics phenomenon describing chaotic fluid flow. Because the painting has been permanently housed at New York\'s Museum of Modern Art (MoMA) since 1941—acquired by trading three works from the Lillie P. Bliss bequest—it has never been auctioned. Ironically, Van Gogh sold only a single painting during his impoverished lifetime, yet today The Starry Night is considered priceless, with market analysts valuing it well north of $1 billion if it were ever to leave MoMA\'s walls.'
       }
     ];
 
@@ -423,7 +443,8 @@
       const gap = 60;
       const paintingLeft = leftX + textColumnWidth + gap;
       const paintingRight = rightX - gap;
-      paintingWidth = paintingRight - paintingLeft;
+      // Ограничиваем ширину картины чтобы она не была шире высоты
+      paintingWidth = Math.min(paintingRight - paintingLeft, height * 0.85);
       currentFontSize = Math.min(width / 22, 54);
     }
 
@@ -609,11 +630,10 @@
               waitStartTime = now;
             }
           } else if (readingPhase === 'waiting') {
-            // После паузы 2.5 сек — запускаем СЛЕДУЮЩУЮ картину (зациклено)
             if (now - waitStartTime > WAIT_AFTER_TYPING) {
               const nextIndex = (currentIndex + 1) % items.length;
               startKnitting(nextIndex);
-              return; // выходим, чтобы не рисовать старый кадр
+              return;
             }
           }
         }
