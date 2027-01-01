@@ -3,28 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Вязаная галерея</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
-  
+  <title>Вязание — генеративная вышивка</title>
   <style>
     html, body {
       margin: 0;
       padding: 0;
-      width: 100%;
-      height: 100%;
       overflow: hidden;
       background-color: #000;
-      user-select: none;
-      font-family: 'Caveat', cursive;
     }
     canvas {
       display: block;
-      cursor: pointer;
     }
-    /* Скрываем курсор во время показа */
-    body.hide-cursor { cursor: none; }
   </style>
 </head>
 <body>
@@ -40,43 +29,20 @@
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
-    // КОНФИГУРАЦИЯ (Без внешних файлов для надежности)
-    const items = [
-      { title: "Abstract Composition I", author: "Digital Artist", year: "2024", type: 'abstract' },
-      { title: "Geometric Harmony", author: "Code Weaver", year: "2025", type: 'geometric' },
-      { title: "Fluid Dynamics", author: "Algorithmic Mind", year: "2026", type: 'fluid' }
-    ];
-
-    const descriptions = [
-      "An exploration of color and form through digital knitting. The interplay of warm and cool tones creates a sense of depth and movement, mimicking the organic flow of traditional textiles reimagined in a virtual space.",
-      "Structured patterns emerge from chaos. This piece represents the intersection of mathematics and art, where rigid grids are softened by the texture of simulated yarn. A meditation on order within complexity.",
-      "Capturing the ephemeral nature of liquid motion frozen in thread. The swirling patterns evoke ocean currents and wind streams, translated into a tactile visual language that bridges the gap between screen and fabric."
-    ];
-
+    const imageNames = ['pattern1.jpg', 'pattern2.jpg', 'pattern3.jpg'];
     let patternData = [];
-    let preRenderedCanvases = [];
-    
-    let currentAudio = null; // Аудио отключено для демо, чтобы не было ошибок
-
     let stitches = [];
-    const BASE_COLS = 120;
 
-    let mode = 'gallery'; // Сразу в галерею
-    let currentIndex = 0;
-    
-    let galleryOffsetY = 0;
-    let targetGalleryOffsetY = 0;
-    let wheelLock = false;
-
+    const rows = 120;
+    const cols = 120;
+    let zoom = 1;
+    let tzoom = 1;
+    let pattern = 1;
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
-    
-    let typewriter = null;
 
-    // ~1 минута вязки
-    const STEPS_PER_FRAME = 4;
-
+    // Вспомогательные математические функции (аналоги p5.js)
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
     const map = (val, inMin, inMax, outMin, outMax) =>
@@ -102,7 +68,7 @@
     }
 
     class Stitch {
-      constructor(x, y, ang, len, colorStr, row, col, cols) {
+      constructor(x, y, ang, len, colorStr, row, col) {
         this.x = -x / 2;
         this.y = height / 2;
         this.tx = x;
@@ -171,195 +137,44 @@
       }
     }
 
-    class Typewriter {
-      constructor(text, x, y, maxWidth, lineHeight, fontSize, onComplete) {
-        this.text = text;
-        this.x = x;
-        this.y = y;
-        this.maxWidth = maxWidth;
-        this.lineHeight = lineHeight;
-        this.fontSize = fontSize;
-        this.onComplete = onComplete;
-        
-        this.currentLine = 0;
-        this.charIndex = 0;
-        this.lines = [];
-        this.finished = false;
-        this.totalChars = 0;
-        this.writtenChars = 0;
-        
-        this.wrapText();
-        this.totalChars = this.lines.reduce((sum, line) => sum + line.length, 0);
-      }
+    function loadImages() {
+      const promises = imageNames.map(src => {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const off = document.createElement('canvas');
+            const aspect = img.height / img.width;
+            off.width = cols;
+            off.height = Math.max(rows, Math.round(cols * aspect));
+            const octx = off.getContext('2d');
+            octx.drawImage(img, 0, 0, off.width, off.height);
+            resolve(octx.getImageData(0, 0, off.width, off.height));
+          };
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      });
 
-      wrapText() {
-        const paragraphs = this.text.split('\n');
-        for (const paragraph of paragraphs) {
-          if (paragraph.trim() === '') {
-            this.lines.push('');
-            continue;
-          }
-          const words = paragraph.split(' ');
-          let line = '';
-          for (let n = 0; n < words.length; n++) {
-            const testLine = line + words[n] + ' ';
-            const metrics = ctx.measureText(testLine);
-            if (metrics.width > this.maxWidth && n > 0) {
-              this.lines.push(line);
-              line = words[n] + ' ';
-            } else {
-              line = testLine;
-            }
-          }
-          this.lines.push(line);
-        }
-      }
-
-      update() {
-        if (this.finished) return;
-
-        ctx.fillStyle = '#FFF';
-        ctx.font = `${this.fontSize}px 'Caveat'`;
-        ctx.textBaseline = 'top';
-
-        for (let i = 0; i < this.currentLine; i++) {
-          ctx.fillText(this.lines[i], this.x, this.y + i * this.lineHeight);
-        }
-
-        if (this.currentLine < this.lines.length) {
-          const currentString = this.lines[this.currentLine];
-          const subString = currentString.substring(0, this.charIndex);
-          ctx.fillText(subString, this.x, this.y + this.currentLine * this.lineHeight);
-          
-          if (frameCount % 2 === 0) {
-            this.charIndex++;
-            this.writtenChars++;
-            if (this.charIndex > currentString.length) {
-              this.charIndex = 0;
-              this.currentLine++;
-              if (this.currentLine >= this.lines.length) {
-                this.finished = true;
-                if (this.onComplete) this.onComplete();
-              }
-            }
-          }
-        }
-      }
-
-      getProgress() {
-        return this.totalChars > 0 ? this.writtenChars / this.totalChars : 0;
-      }
+      Promise.all(promises).then(results => {
+        patternData = results;
+        makeStitches();
+        requestAnimationFrame(draw);
+      });
     }
 
-    // Генерация абстрактных узоров вместо загрузки картинок
-    function generatePatternData(type, index) {
-      const cols = BASE_COLS;
-      const rows = Math.max(60, Math.round(cols * (window.innerHeight / window.innerWidth))); // Примерное соотношение
-      
-      const off = document.createElement('canvas');
-      off.width = cols;
-      off.height = rows;
-      const octx = off.getContext('2d');
-      
-      // Рисуем разный шум/узор в зависимости от типа
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          let r, g, b;
-          if (type === 'abstract') {
-            r = Math.sin(x * 0.1 + index) * 127 + 128;
-            g = Math.cos(y * 0.1 + index) * 127 + 128;
-            b = Math.sin((x+y) * 0.05) * 127 + 128;
-          } else if (type === 'geometric') {
-            const val = ((x + y) % 40 < 20) ? 255 : 50;
-            r = val; g = val * 0.8; b = val * 0.6;
-          } else {
-            const dist = Math.sqrt((x-cols/2)**2 + (y-rows/2)**2);
-            const val = Math.sin(dist * 0.2 - index * 2) * 127 + 128;
-            r = val; g = val; b = 255 - val;
-          }
-          octx.fillStyle = `rgb(${r},${g},${b})`;
-          octx.fillRect(x, y, 1, 1);
-        }
-      }
-      
-      return {
-        data: octx.getImageData(0, 0, cols, rows),
-        cols: cols,
-        rows: rows
-      };
-    }
-
-    function buildPreRenderedCanvas(item) {
-      if (!item) return null;
-      const { data: imgData, cols, rows } = item;
-      
-      const c = document.createElement('canvas');
-      c.width = width;
-      c.height = height;
-      const g = c.getContext('2d');
-      g.fillStyle = '#000';
-      g.fillRect(0, 0, width, height);
-
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-          let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
-          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.05);
-          let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
-          let len = 1.66 * height / rows;
-
-          let r = 180, gr = 180, b = 180;
-          if (imgData && row < imgData.height && col < imgData.width) {
-            const idx = (row * imgData.width + col) * 4;
-            r = imgData.data[idx];
-            gr = imgData.data[idx + 1];
-            b = imgData.data[idx + 2];
-          }
-
-          g.save();
-          g.translate(width / 2 + x, height / 2 + y);
-          g.lineWidth = random(1, 2);
-          g.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-          g.scale(random(0.8, 1.1), 1);
-          g.rotate(ang);
-          g.fillStyle = `rgba(${r}, ${gr}, ${b}, ${200 / 255})`;
-          g.beginPath();
-          g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
-          g.fill();
-          g.stroke();
-          g.restore();
-        }
-      }
-      return c;
-    }
-
-    function initAssets() {
-      patternData = items.map((item, i) => generatePatternData(item.type, i));
-      preRenderedCanvases = patternData.map(item => buildPreRenderedCanvas(item));
-      requestAnimationFrame(draw);
-    }
-
-    function startKnitting(index) {
-      currentIndex = index;
-      mode = 'knitting';
-      frameCount = 0;
+    function makeStitches() {
       cx = width;
       tcx = width / 2;
-      galleryOffsetY = 0;
-      document.body.classList.add('hide-cursor');
-
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
       stitches = [];
 
-      const item = patternData[currentIndex];
-      if (!item) return;
-      
-      const { data: imgData, cols, rows } = item;
+      const imgData = patternData[pattern];
 
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
           let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
-          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.05);
+          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
           let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
           let len = 1.66 * height / rows;
 
@@ -371,142 +186,59 @@
             b = imgData.data[idx + 2];
           }
           let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
-          let scol = (row % 2) ? (cols - col) : col;
-          stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol, cols));
-        }
-      }
-    }
 
-    function exitToGallery() {
-      stitches = [];
-      mode = 'gallery';
-      galleryOffsetY = 0;
-      targetGalleryOffsetY = 0;
-      typewriter = null;
-      document.body.classList.remove('hide-cursor');
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
+          let scol = (row % 2) ? (cols - col) : col;
+          stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
+        }
       }
     }
 
     function draw() {
+      frameCount++;
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
 
-      if (mode === 'gallery') {
-        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.15);
-        if (preRenderedCanvases[currentIndex]) {
-          ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
-        }
-        
-        // Подсказка в галерее
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.font = '24px "Caveat"';
-        ctx.textAlign = 'center';
-        ctx.fillText("Click to start knitting", width/2, height - 50);
-      } 
-      else if (mode === 'reading') {
-        const progress = typewriter ? typewriter.getProgress() : 0;
-        const maxUpwardShift = height * 1.2;
-        galleryOffsetY = -maxUpwardShift * progress;
+      cx = lerp(cx, tcx, 0.1);
+      stitches = stitches.filter(s => s.alive);
 
-        if (preRenderedCanvases[currentIndex]) {
-          ctx.save();
-          ctx.translate(0, galleryOffsetY);
-          ctx.drawImage(preRenderedCanvases[currentIndex], 0, 0);
-          ctx.restore();
-        }
+      ctx.save();
+      ctx.translate(cx, zoom * height / 2 - (zoom - 1) * Math.min(frameCount / 6, height));
+      zoom = lerp(zoom, tzoom, 0.1);
+      ctx.scale(zoom, zoom);
 
-        if (typewriter) {
-          typewriter.update();
+      ctx.drawImage(finished, -width / 2, -height / 2);
+
+      for (let s of stitches) {
+        if (frameCount * 4 > s.id) {
+          s.move();
+          s.show();
         }
       }
-      else {
-        if (mode === 'knitting') {
-          frameCount++;
-          cx = lerp(cx, tcx, 0.05);
-          
-          let stepsProcessed = 0;
-          while (stepsProcessed < STEPS_PER_FRAME && stitches.length > 0) {
-            const s = stitches[0];
-            if (frameCount * 6 > s.id) {
-              s.move();
-              if (!s.alive) stitches.shift();
-              else break;
-            } else {
-              break;
-            }
-            stepsProcessed++;
-          }
-          stitches = stitches.filter(s => s.alive);
+      ctx.restore();
 
-          if (stitches.length === 0) {
-            mode = 'reading';
-            startReadingMode();
-          }
-        }
-
-        if (mode !== 'reading') {
-          ctx.save();
-          ctx.translate(cx, height / 2);
-          ctx.drawImage(finished, -width / 2, -height / 2);
-
-          for (let s of stitches) {
-            if (frameCount * 6 > s.id) {
-              if (mode === 'knitting') s.show();
-            }
-          }
-          ctx.restore();
-        }
-      }
       requestAnimationFrame(draw);
     }
 
-    function startReadingMode() {
-      const descText = descriptions[currentIndex] || "";
-      const item = items[currentIndex];
-      const fullText = `${item.title}\n${item.author}, ${item.year}\n\n${descText}`;
-
-      const maxWidth = width * 0.7;
-      const startX = (width - maxWidth) / 2;
-      const startY = height * 0.2;
-
-      typewriter = new Typewriter(fullText, startX, startY, maxWidth, 42, 34, () => {
-        setTimeout(() => {
-          const nextIdx = (currentIndex + 1) % items.length;
-          startKnitting(nextIdx);
-        }, 3000);
-      });
-    }
-
     window.addEventListener('wheel', (event) => {
+      tzoom += event.deltaY / 500;
+      tzoom = constrain(tzoom, 1, 4);
       event.preventDefault();
-      if (mode !== 'gallery' || wheelLock) return;
-      wheelLock = true;
-      setTimeout(() => { wheelLock = false; }, 250);
-      if (event.deltaY > 0) {
-        currentIndex = (currentIndex + 1) % items.length;
-        galleryOffsetY = height * 0.25;
-      } else {
-        currentIndex = (currentIndex - 1 + items.length) % items.length;
-        galleryOffsetY = -height * 0.25;
-      }
-      targetGalleryOffsetY = 0;
     }, { passive: false });
 
-    window.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      if (mode === 'gallery') {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
-        }
-        startKnitting(currentIndex);
-      } else if (mode === 'knitting') {
-        mode = 'paused';
-      } else if (mode === 'paused') {
-        mode = 'knitting';
-      }
+    window.addEventListener('mousedown', () => {
+      pattern = (pattern + 1) % imageNames.length;
+      stitches = [];
+      frameCount = -60;
+      tzoom = 1;
+      tcx = -width;
+      setTimeout(makeStitches, 1000);
     });
+
+    loadImages();
+  </script>
+</body>
+</html>
+
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && mode !== 'gallery') {
