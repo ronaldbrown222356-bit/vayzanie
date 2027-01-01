@@ -29,13 +29,14 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
+    // Буферный канвас для готовой картины
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
 
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
-    // КАРТИНЫ, МУЗЫКА И ТЕКСТЫ (английский, из ваших файлов)
+    // ДАННЫЕ ИЗ ВАШИХ ФАЙЛОВ
     const items = [
       { 
         img: 'pattern1.jpg', 
@@ -82,17 +83,18 @@
     let tcx = width / 2;
     let frameCount = 0;
 
-    // Переменные для медленной печати текста
+    // Переменные для текста
     let fadeAlpha = 1;
-    let leftTextProgress = 0;
-    let rightTextProgress = 0;
-    let leftFullText = "";
-    let rightFullText = "";
+    let leftLines = []; // Массив готовых строк для левой колонки
+    let rightLines = []; // Массив готовых строк для правой колонки
+    let leftCharsTyped = 0; // Сколько символов напечатано слева
+    let rightCharsTyped = 0; // Сколько символов напечатано справа
     let readingStartTime = 0;
-    let readingPhase = 'typing'; // 'typing' или 'waiting'
+    let readingPhase = 'typing'; 
     let waitStartTime = 0;
-    const TYPING_DURATION = 20000; // 20 секунд на печать
-    const WAIT_AFTER_TYPING = 2500; // 2.5 секунды паузы после текста
+    
+    const TYPING_DURATION = 20000; // 20 секунд
+    const WAIT_AFTER_TYPING = 2500; 
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -241,6 +243,7 @@
             octx.drawImage(img, 0, 0, off.width, off.height);
             resolve(octx.getImageData(0, 0, off.width, off.height));
           };
+          // Если картинка не загрузилась, возвращаем null, но не ломаем процесс
           img.onerror = () => resolve(null);
           img.src = item.img;
         });
@@ -248,7 +251,7 @@
 
       Promise.all(promises).then(results => {
         patternData = results;
-        preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+        preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
         mode = 'gallery';
         requestAnimationFrame(draw);
       });
@@ -261,6 +264,32 @@
       currentAudio.play().catch(() => {}); 
     }
 
+    // Функция для разбивки текста на строки (word wrap)
+    function getWrappedLines(text, maxWidth, fontSize) {
+        ctx.font = `${fontSize}px 'Caveat', cursive`;
+        const paragraphs = text.split('\n');
+        let lines = [];
+        
+        for (let p of paragraphs) {
+            const words = p.split(' ');
+            let line = '';
+            
+            for(let n = 0; n < words.length; n++) {
+                const testLine = line + words[n] + ' ';
+                const metrics = ctx.measureText(testLine);
+                const testWidth = metrics.width;
+                if (testWidth > maxWidth && n > 0) {
+                    lines.push(line.trim());
+                    line = words[n] + ' ';
+                } else {
+                    line = testLine;
+                }
+            }
+            lines.push(line.trim());
+        }
+        return lines;
+    }
+
     function startKnitting(index) {
       currentIndex = index;
       mode = 'knitting';
@@ -269,37 +298,55 @@
       tcx = width / 2;
 
       fadeAlpha = 1;
-      leftTextProgress = 0;
-      rightTextProgress = 0;
       readingPhase = 'typing';
       
       const item = items[currentIndex];
-      leftFullText = `${item.title}\n\n${item.author}\n\n${item.textLeft}`;
-      rightFullText = item.textRight;
+      const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.textLeft}`;
+      const fullRightText = item.textRight;
+
+      // Рассчитываем размер шрифта и разбиваем текст НА ЗАРАНЕЕ
+      const fontSize = Math.min(width / 45, 28);
+      const paintingWidth = height * 0.85;
+      const sideWidth = (width - paintingWidth) / 2 - 60;
+      
+      leftLines = getWrappedLines(fullLeftText, sideWidth, fontSize);
+      rightLines = getWrappedLines(fullRightText, sideWidth, fontSize);
+
+      // Считаем общее количество символов для расчета скорости
+      const totalLeftChars = leftLines.join('').length;
+      const totalRightChars = rightLines.join('').length;
+      
+      // Инициализируем счетчики печати
+      leftCharsTyped = 0;
+      rightCharsTyped = 0;
 
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
       stitches = [];
 
       const imgData = patternData[currentIndex];
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-          let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
-          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
-          let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
-          let len = 1.66 * height / rows;
+      // Если данных картинки нет (null), просто пропускаем генерацию стежков, 
+      // но запускаем логику, чтобы увидеть текст
+      if (imgData) {
+          for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < cols; col++) {
+              let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+              let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+              let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
+              let len = 1.66 * height / rows;
 
-          let r = 200, g = 200, b = 200;
-          if (imgData && row < imgData.height && col < imgData.width) {
-            const idx = (row * imgData.width + col) * 4;
-            r = imgData.data[idx];
-            g = imgData.data[idx + 1];
-            b = imgData.data[idx + 2];
+              let r = 200, g = 200, b = 200;
+              if (row < imgData.height && col < imgData.width) {
+                const idx = (row * imgData.width + col) * 4;
+                r = imgData.data[idx];
+                g = imgData.data[idx + 1];
+                b = imgData.data[idx + 2];
+              }
+              let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
+              let scol = (row % 2) ? (cols - col) : col;
+              stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
+            }
           }
-          let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
-          let scol = (row % 2) ? (cols - col) : col;
-          stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
-        }
       }
 
       playAudioFor(currentIndex);
@@ -325,64 +372,6 @@
       }
     }
 
-    function drawMultilineText(text, x, y, maxWidth, lineHeight, fontSize) {
-        if (!text) return;
-        const paragraphs = text.split('\n');
-        let curY = y;
-        
-        ctx.textAlign = 'left';
-        
-        for (let p of paragraphs) {
-            const words = p.split(' ');
-            let line = '';
-            
-            for(let n = 0; n < words.length; n++) {
-                const testLine = line + words[n] + ' ';
-                const metrics = ctx.measureText(testLine);
-                const testWidth = metrics.width;
-                if (testWidth > maxWidth && n > 0) {
-                    ctx.fillText(line, x, curY);
-                    line = words[n] + ' ';
-                    curY += lineHeight;
-                } else {
-                    line = testLine;
-                }
-            }
-            ctx.fillText(line, x, curY);
-            curY += lineHeight;
-        }
-    }
-
-    // Получить координаты конца текста для курсора
-    function getTextEndPosition(text, x, y, maxWidth, lineHeight, fontSize) {
-        if (!text) return { x: x, y: y };
-        const paragraphs = text.split('\n');
-        let curY = y;
-        let lastLine = '';
-        
-        for (let p of paragraphs) {
-            const words = p.split(' ');
-            let line = '';
-            
-            for(let n = 0; n < words.length; n++) {
-                const testLine = line + words[n] + ' ';
-                const metrics = ctx.measureText(testLine);
-                const testWidth = metrics.width;
-                if (testWidth > maxWidth && n > 0) {
-                    line = words[n] + ' ';
-                    curY += lineHeight;
-                } else {
-                    line = testLine;
-                }
-            }
-            lastLine = line;
-            curY += lineHeight;
-        }
-        
-        const endX = x + ctx.measureText(lastLine).width;
-        return { x: endX, y: curY - lineHeight / 2 };
-    }
-
     function draw() {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
@@ -399,6 +388,7 @@
 
           if (mode === 'knitting') {
             stitches = stitches.filter(s => s.alive);
+            // Переход к чтению, даже если картинок нет (stitches пуст изначально)
             if (stitches.length === 0) {
               mode = 'reading';
               readingStartTime = performance.now();
@@ -413,13 +403,16 @@
              if (readingPhase === 'typing') {
                  const progress = Math.min(elapsed / TYPING_DURATION, 1);
                  
-                 // Печатаем левый и правый текст синхронно
-                 leftTextProgress = Math.floor(progress * leftFullText.length);
-                 rightTextProgress = Math.floor(progress * rightFullText.length);
+                 // Рассчитываем сколько символов должно быть видно
+                 const totalLeft = leftLines.join('').length;
+                 const totalRight = rightLines.join('').length;
+                 
+                 leftCharsTyped = Math.floor(progress * totalLeft);
+                 rightCharsTyped = Math.floor(progress * totalRight);
                  
                  if (progress >= 1) {
-                     leftTextProgress = leftFullText.length;
-                     rightTextProgress = rightFullText.length;
+                     leftCharsTyped = totalLeft;
+                     rightCharsTyped = totalRight;
                      readingPhase = 'waiting';
                      waitStartTime = now;
                  }
@@ -438,7 +431,9 @@
         ctx.save();
         ctx.translate(cx, height / 2);
         ctx.globalAlpha = fadeAlpha;
-        ctx.drawImage(finished, -width / 2, -height / 2);
+        if (preRenderedCanvases[currentIndex]) {
+            ctx.drawImage(finished, -width / 2, -height / 2);
+        }
         
         for (let s of stitches) {
           if (frameCount * 6 > s.id) {
@@ -449,11 +444,12 @@
         ctx.restore();
         ctx.globalAlpha = 1.0;
 
-        // Отрисовка текста с курсором
+        // Отрисовка текста
         if (mode === 'reading') {
            const fontSize = Math.min(width / 45, 28);
            ctx.font = `${fontSize}px 'Caveat', cursive`;
            ctx.textBaseline = 'top';
+           ctx.fillStyle = '#FFFFFF';
 
            const centerX = width / 2;
            const paintingWidth = height * 0.85;
@@ -464,23 +460,58 @@
            const topY = height * 0.12;
            const lineHeight = fontSize * 1.4;
 
-           const leftVisible = leftFullText.substring(0, leftTextProgress);
-           const rightVisible = rightFullText.substring(0, rightTextProgress);
+           // Рисуем левую колонку
+           let currentLeftCharCount = 0;
+           let lastLeftLineY = topY;
+           let lastLeftLineX = leftX;
 
-           drawMultilineText(leftVisible, leftX, topY, sideWidth, lineHeight, fontSize);
-           drawMultilineText(rightVisible, rightX, topY, sideWidth, lineHeight, fontSize);
+           for (let i = 0; i < leftLines.length; i++) {
+               const line = leftLines[i];
+               // Сколько символов этой строки нужно показать
+               const charsToShowInThisLine = Math.max(0, Math.min(line.length, leftCharsTyped - currentLeftCharCount));
+               
+               if (charsToShowInThisLine > 0) {
+                   const visiblePart = line.substring(0, charsToShowInThisLine);
+                   ctx.fillText(visiblePart, leftX, topY + i * lineHeight);
+                   
+                   // Запоминаем позицию конца этой строки для курсора
+                   lastLeftLineY = topY + i * lineHeight;
+                   lastLeftLineX = leftX + ctx.measureText(visiblePart).width;
+               }
+               
+               currentLeftCharCount += line.length;
+           }
+
+           // Рисуем правую колонку
+           let currentRightCharCount = 0;
+           let lastRightLineY = topY;
+           let lastRightLineX = rightX;
+
+           for (let i = 0; i < rightLines.length; i++) {
+               const line = rightLines[i];
+               const charsToShowInThisLine = Math.max(0, Math.min(line.length, rightCharsTyped - currentRightCharCount));
+               
+               if (charsToShowInThisLine > 0) {
+                   const visiblePart = line.substring(0, charsToShowInThisLine);
+                   ctx.fillText(visiblePart, rightX, topY + i * lineHeight);
+                   
+                   lastRightLineY = topY + i * lineHeight;
+                   lastRightLineX = rightX + ctx.measureText(visiblePart).width;
+               }
+               
+               currentRightCharCount += line.length;
+           }
            
            // Мигающий курсор
            if (readingPhase === 'typing' && frameCount % 60 < 30) {
-               ctx.fillStyle = '#FFFFFF';
+               const cursorHeight = fontSize * 1.2;
+               const cursorYOffset = -fontSize * 0.2;
                
-               // Курсор для левого текста
-               const leftEnd = getTextEndPosition(leftVisible, leftX, topY, sideWidth, lineHeight, fontSize);
-               ctx.fillRect(leftEnd.x + 2, leftEnd.y - fontSize * 0.3, 3, fontSize * 1.2);
+               // Левый курсор
+               ctx.fillRect(lastLeftLineX + 2, lastLeftLineY + cursorYOffset, 3, cursorHeight);
                
-               // Курсор для правого текста
-               const rightEnd = getTextEndPosition(rightVisible, rightX, topY, sideWidth, lineHeight, fontSize);
-               ctx.fillRect(rightEnd.x + 2, rightEnd.y - fontSize * 0.3, 3, fontSize * 1.2);
+               // Правый курсор
+               ctx.fillRect(lastRightLineX + 2, lastRightLineY + cursorYOffset, 3, cursorHeight);
            }
         }
       }
@@ -533,11 +564,20 @@
       width = canvas.width = finished.width = window.innerWidth;
       height = canvas.height = finished.height = window.innerHeight;
       if (patternData.length > 0) {
-        preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+        preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
       }
       if (mode === 'knitting' || mode === 'reading') {
         tcx = width / 2;
         cx = width / 2;
+        // Пересчитываем переносы строк при ресайзе
+        if (items[currentIndex]) {
+             startKnitting(currentIndex); 
+             mode = 'reading'; // Сразу в режим чтения, чтобы не ждать вязку
+             readingStartTime = performance.now();
+             readingPhase = 'typing';
+             leftCharsTyped = leftLines.join('').length; // Показать весь текст сразу при ресайзе
+             rightCharsTyped = rightLines.join('').length;
+        }
       }
     });
 
