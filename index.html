@@ -15,8 +15,6 @@
       display: block;
     }
   </style>
-  <!-- Подключаем p5.js и библиотеку плавности p5.func -->
-  <script src="https://cloudflare.com"></script>
   <script src="https://jsdelivr.net"></script>
 </head>
 <body>
@@ -28,9 +26,26 @@
     const cols = 120;
     let zoom = 1;
     let tzoom = 1;
-    let ease;
     let pattern = 1;
     let cx, tcx;
+
+    function maclaurinCosine(_x) {
+      let nTerms = 6;
+      _x *= PI;
+      let xp = 1;
+      let x2 = _x * _x;
+      let sig = 1;
+      let fact = 1;
+      let _y = xp;
+      for (let i = 0; i < nTerms; i++) {
+        xp *= x2;
+        sig = 0 - sig;
+        fact *= i * 2 + 1;
+        fact *= i * 2 + 2;
+        _y += sig * (xp / fact);
+      }
+      return (1 - _y) / 2;
+    }
 
     class Stitch {
       constructor(pos, ang, len, f, row, col) {
@@ -46,7 +61,6 @@
         this.counter = 0;
         this.alive = true;
         this.t = 0;
-        this.q = 0;
         this.id = row * cols + col;
       }
 
@@ -75,7 +89,7 @@
       }
 
       move() {
-        let q = ease['maclaurinCosine'](this.t);
+        let q = maclaurinCosine(this.t);
         this.t += 0.01;
         this.t = constrain(this.t, 0.0, 1.0);
         this.counter += 1;
@@ -102,7 +116,6 @@
       createCanvas(windowWidth, windowHeight);
       finished = createGraphics(width, height);
       for (let i of imgs) i.resize(cols, 0);
-      ease = new p5.Ease();
       makeStitches();
       imageMode(CENTER);
     }
@@ -151,7 +164,7 @@
     function mouseWheel(event) {
       tzoom += event.delta / 500;
       tzoom = constrain(tzoom, 1, 4);
-      return false; // предотвращает прокрутку страницы
+      return false;
     }
 
     function mousePressed() {
@@ -165,3 +178,4 @@
   </script>
 </body>
 </html>
+
