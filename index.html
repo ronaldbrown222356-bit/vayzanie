@@ -29,14 +29,12 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
-    // Буферный канвас для готовой картины
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
 
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
-    // ДАННЫЕ ИЗ ВАШИХ ФАЙЛОВ
     const items = [
       { 
         img: 'pattern1.jpg', 
@@ -82,19 +80,20 @@
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
+    let knittingFrameCount = 0; // Счетчик кадров вязки
 
-    // Переменные для текста
-    let leftLines = []; // Массив готовых строк для левой колонки
-    let rightLines = []; // Массив готовых строк для правой колонки
-    let totalCharsToType = 0; // Общее кол-во символов (левая + правая)
-    let charsTypedSoFar = 0; // Сколько уже напечатано всего
+    let leftLines = [];
+    let rightLines = [];
+    let totalCharsToType = 0;
+    let charsTypedSoFar = 0;
     
     let readingStartTime = 0;
     let readingPhase = 'typing'; 
     let waitStartTime = 0;
     
-    const TYPING_DURATION = 20000; // 20 секунд на весь текст
-    const WAIT_AFTER_TYPING = 2500; 
+    const TYPING_DURATION = 20000;
+    const WAIT_AFTER_TYPING = 2500;
+    const MIN_KNITTING_FRAMES = 120; // Минимум 2 секунды вязки (при 60fps)
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -263,7 +262,6 @@
       currentAudio.play().catch(() => {}); 
     }
 
-    // Функция для разбивки текста на строки (word wrap)
     function getWrappedLines(text, maxWidth, fontSize) {
         ctx.font = `${fontSize}px 'Caveat', cursive`;
         const paragraphs = text.split('\n');
@@ -293,6 +291,7 @@
       currentIndex = index;
       mode = 'knitting';
       frameCount = 0;
+      knittingFrameCount = 0; // Сбрасываем счетчик кадров вязки
       cx = width;
       tcx = width / 2;
 
@@ -300,37 +299,19 @@
       charsTypedSoFar = 0;
       
       const item = items[currentIndex];
-      // Объединяем левую часть в одну структуру
       const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.textLeft}`;
       const fullRightText = item.textRight;
 
-      // Рассчитываем размеры и отступы
-      // Увеличиваем отступы (padding) до 120px, чтобы при повороте экрана текст не залез на картину
-      const sidePadding = 120; 
+      // УВЕЛИЧЕННЫЕ ОТСТУПЫ чтобы текст не залазил на картину
+      const sidePadding = 200; // Было 120, теперь 200
       const paintingWidth = height * 0.85;
-      // Доступная ширина для текста
       const availableWidthForText = (width - paintingWidth) / 2 - sidePadding;
       
-      // Подбираем размер шрифта
-      let fontSize = Math.min(width / 40, 32); // Чуть крупнее
+      let fontSize = Math.min(width / 40, 32);
       
-      // Проверяем, влезет ли текст. Если нет - уменьшаем шрифт.
-      // Берем самую длинную строку из левых текстов для проверки
-      const testLinesLeft = getWrappedLines(fullLeftText, availableWidthForText, fontSize);
-      const testLinesRight = getWrappedLines(fullRightText, availableWidthForText, fontSize);
-      
-      // Если строк слишком много (текст уходит за низ экрана), уменьшаем шрифт
-      const maxLines = Math.floor(height * 0.8 / (fontSize * 1.4));
-      while ((testLinesLeft.length > maxLines || testLinesRight.length > maxLines) && fontSize > 14) {
-          fontSize -= 2;
-          testLinesLeft.length = 0; // сброс для пересчета (упрощенно)
-      }
-      
-      // Финальный расчет строк с подобранным шрифтом
       leftLines = getWrappedLines(fullLeftText, availableWidthForText, fontSize);
       rightLines = getWrappedLines(fullRightText, availableWidthForText, fontSize);
 
-      // Считаем общее количество символов для единого прогресса печати
       const totalLeftChars = leftLines.join('').length;
       const totalRightChars = rightLines.join('').length;
       totalCharsToType = totalLeftChars + totalRightChars;
@@ -399,22 +380,23 @@
           cx = lerp(cx, tcx, 0.1);
 
           if (mode === 'knitting') {
+            knittingFrameCount++; // Увеличиваем счетчик кадров вязки
             stitches = stitches.filter(s => s.alive);
-            if (stitches.length === 0) {
+            
+            // Переход к чтению ТОЛЬКО если:
+            // 1. Все стежки долетели (stitches.length === 0)
+            // 2. ИЛИ прошло минимум MIN_KNITTING_FRAMES кадров (даже если стежков не было)
+            if ((stitches.length === 0 || stitches.length === 0) && knittingFrameCount > MIN_KNITTING_FRAMES) {
               mode = 'reading';
               readingStartTime = performance.now();
             }
           } 
           else if (mode === 'reading') {
-             // Затемнение НЕ делаем, fadeAlpha всегда 1 (или не используется)
-
              const now = performance.now();
              const elapsed = now - readingStartTime;
 
              if (readingPhase === 'typing') {
                  const progress = Math.min(elapsed / TYPING_DURATION, 1);
-                 
-                 // Единый счетчик символов для всего текста (сначала левый, потом правый)
                  charsTypedSoFar = Math.floor(progress * totalCharsToType);
                  
                  if (progress >= 1) {
@@ -436,7 +418,6 @@
         // Отрисовка картины и стежков
         ctx.save();
         ctx.translate(cx, height / 2);
-        // Картина рисуется с полной яркостью
         if (preRenderedCanvases[currentIndex]) {
             ctx.drawImage(finished, -width / 2, -height / 2);
         }
@@ -451,34 +432,26 @@
 
         // Отрисовка текста
         if (mode === 'reading' && leftLines.length > 0) {
-           // Размер шрифта берем из расчета в startKnitting (можно сохранить в глобальную переменную, но пока пересчитаем безопасно)
-           const sidePadding = 120;
+           const sidePadding = 200; // Увеличенный отступ
            const paintingWidth = height * 0.85;
            const availableWidthForText = (width - paintingWidth) / 2 - sidePadding;
            
-           // Определяем текущий размер шрифта (примерно, так как мы его подбирали)
-           // Для точности лучше сохранить fontSize в глобальную переменную currentFontSize
-           // Но здесь мы просто используем тот же алгоритм подбора или фиксированный безопасный
            let fontSize = Math.min(width / 40, 32);
-           // Быстрая проверка (как в startKnitting)
            const testL = getWrappedLines(items[currentIndex].title + "\n\n" + items[currentIndex].author, availableWidthForText, fontSize);
-           if (testL.length > 10) fontSize = 24; // Грубая коррекция, если не влезает
+           if (testL.length > 10) fontSize = 24;
 
            ctx.font = `${fontSize}px 'Caveat', cursive`;
            ctx.textBaseline = 'top';
            ctx.fillStyle = '#FFFFFF';
 
-           const centerX = width / 2;
            const sideWidth = availableWidthForText;
-           
-           // Координаты X с учетом увеличенных отступов (safe zones)
            const leftX = sidePadding; 
            const rightX = width - sideWidth - sidePadding;
            const topY = height * 0.12;
            const lineHeight = fontSize * 1.4;
 
-           // --- ЛЕВАЯ КОЛОНКА ---
-           let currentGlobalCharCount = 0; // Сколько символов прошло всего
+           // ЛЕВАЯ КОЛОНКА
+           let currentGlobalCharCount = 0;
            let lastCursorX = leftX;
            let lastCursorY = topY;
            let isLeftFinished = false;
@@ -487,9 +460,6 @@
                const line = leftLines[i];
                const lineLen = line.length;
                
-               // Сколько символов из этой строки нужно показать
-               // charsTypedSoFar - это глобальный счетчик. 
-               // Если он больше текущего накопленного + длина строки, значит строка полная.
                let charsToShow = 0;
                if (charsTypedSoFar > currentGlobalCharCount) {
                    charsToShow = Math.min(lineLen, charsTypedSoFar - currentGlobalCharCount);
@@ -498,8 +468,6 @@
                if (charsToShow > 0) {
                    const visiblePart = line.substring(0, charsToShow);
                    ctx.fillText(visiblePart, leftX, topY + i * lineHeight);
-                   
-                   // Обновляем позицию курсора
                    lastCursorX = leftX + ctx.measureText(visiblePart).width;
                    lastCursorY = topY + i * lineHeight;
                }
@@ -507,20 +475,15 @@
                currentGlobalCharCount += lineLen;
            }
            
-           // Если напечатано больше, чем есть в левой части, значит левая часть готова
            if (charsTypedSoFar >= currentGlobalCharCount) {
                isLeftFinished = true;
            }
 
-           // --- ПРАВАЯ КОЛОНКА ---
-           // Начинаем печатать правую часть только если левая закончена (или частично, если хотим эффект потока)
-           // По ТЗ: "сначала на левой стороне потом на правой".
-           
+           // ПРАВАЯ КОЛОНКА
            let lastRightCursorX = rightX;
            let lastRightCursorY = topY;
 
            if (isLeftFinished || charsTypedSoFar > currentGlobalCharCount) {
-               // Смещаем глобальный счетчик на длину левого текста
                let rightCharsTyped = charsTypedSoFar - currentGlobalCharCount;
                if (rightCharsTyped < 0) rightCharsTyped = 0;
 
@@ -538,7 +501,6 @@
                    if (charsToShow > 0) {
                        const visiblePart = line.substring(0, charsToShow);
                        ctx.fillText(visiblePart, rightX, topY + i * lineHeight);
-                       
                        lastRightCursorX = rightX + ctx.measureText(visiblePart).width;
                        lastRightCursorY = topY + i * lineHeight;
                    }
@@ -547,19 +509,14 @@
                }
            }
            
-           // --- КУРСОР ---
+           // КУРСОР
            if (readingPhase === 'typing' && frameCount % 60 < 30) {
                const cursorHeight = fontSize * 1.2;
                const cursorYOffset = -fontSize * 0.2;
                
-               // Рисуем ОДИН курсор. 
-               // Если левая часть не закончена - курсор слева.
-               // Если левая закончена - курсор справа.
-               
                if (!isLeftFinished) {
                    ctx.fillRect(lastCursorX + 2, lastCursorY + cursorYOffset, 3, cursorHeight);
                } else {
-                   // Проверка, есть ли вообще текст справа
                    if (rightLines.length > 0) {
                        ctx.fillRect(lastRightCursorX + 2, lastRightCursorY + cursorYOffset, 3, cursorHeight);
                    }
@@ -592,7 +549,7 @@
         enterFullscreen();
         startKnitting(currentIndex);
       } else if (mode === 'paused') {
-        mode = (readingPhase !== 'typing') ? 'reading' : 'knitting'; // Упрощенно
+        mode = (readingPhase !== 'typing') ? 'reading' : 'knitting';
         if (mode === 'knitting') currentAudio.play().catch(() => {});
       } else if (mode === 'knitting' || mode === 'reading') {
         mode = 'paused';
@@ -621,12 +578,11 @@
       if (mode === 'knitting' || mode === 'reading') {
         tcx = width / 2;
         cx = width / 2;
-        // При ресайзе перезапускаем текущую сцену, чтобы пересчитать переносы строк
         startKnitting(currentIndex);
         mode = 'reading';
         readingStartTime = performance.now();
         readingPhase = 'typing';
-        charsTypedSoFar = totalCharsToType; // Показываем сразу всё при ресайзе
+        charsTypedSoFar = totalCharsToType;
       }
     });
 
