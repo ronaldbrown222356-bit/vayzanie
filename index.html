@@ -3,16 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Вязание — генеративная вышивка</title>
+  <title>Вязаная галерея</title>
   <style>
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background-color: #000;
+      user-select: none;
     }
     canvas {
       display: block;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -23,26 +27,42 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
+    // Создаем буферный канвас для финального изображения
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
 
     let width = canvas.width = finished.width = window.innerWidth;
     let height = canvas.height = finished.height = window.innerHeight;
 
-    const imageNames = ['pattern1.jpg', 'pattern2.jpg', 'pattern3.jpg'];
-    let patternData = [];
-    let stitches = [];
+    // Ваши картины и музыка к каждой из них
+    // ВАЖНО: Замените пути на реальные файлы или используйте base64/ссылки
+    const items = [
+      { img: 'pattern1.jpg', audio: 'music1.mp3' },
+      { img: 'pattern2.jpg', audio: 'music2.mp3' },
+      { img: 'pattern3.jpg', audio: 'music3.mp3' }
+    ];
 
+    let patternData = [];
+    let preRenderedCanvases = []; // Кэш готовых связанных картин для галереи
+    let currentAudio = new Audio();
+    currentAudio.loop = true;
+
+    let stitches = [];
     const rows = 120;
     const cols = 120;
-    let zoom = 1;
-    let tzoom = 1;
-    let pattern = 1;
+
+    // Состояния: 'gallery' (выбор колёсиком), 'knitting' (вязание), 'paused' (пауза), 'waiting' (3 сек пауза перед следующей)
+    let mode = 'loading';
+    let currentIndex = 0;
+    let galleryOffsetY = 0;
+    let targetGalleryOffsetY = 0;
+    let wheelLock = false;
+
     let cx = width;
     let tcx = width / 2;
     let frameCount = 0;
+    let nextTimer = null;
 
-    // Вспомогательные математические функции (аналоги p5.js)
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
     const map = (val, inMin, inMax, outMin, outMax) =>
@@ -137,8 +157,49 @@
       }
     }
 
+    // Генерируем сразу готовую связанную картину для главного экрана
+    function buildPreRenderedCanvas(imgData) {
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = height;
+      const g = c.getContext('2d');
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, width, height);
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
+          let y = map(row, 0, rows - 1, -height / 2.05, height / 2.10);
+          let ang = -Math.PI / 8 + (col % 2) * Math.PI / 4;
+          let len = 1.66 * height / rows;
+
+          let r = 180, gr = 180, b = 180;
+          if (imgData && row < imgData.height && col < imgData.width) {
+            const idx = (row * imgData.width + col) * 4;
+            r = imgData.data[idx];
+            gr = imgData.data[idx + 1];
+            b = imgData.data[idx + 2];
+          }
+
+          g.save();
+          g.translate(width / 2 + x, height / 2 + y);
+          g.lineWidth = random(1, 2);
+          g.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          g.scale(random(0.8, 1.1), 1);
+          g.rotate(ang);
+          g.fillStyle = `rgba(${r}, ${gr}, ${b}, ${200 / 255})`;
+          g.beginPath();
+          g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.restore();
+        }
+      }
+      return c;
+    }
+
     function loadImages() {
-      const promises = imageNames.map(src => {
+      const promises = items.map(item => {
         return new Promise((resolve) => {
           const img = new Image();
           img.onload = () => {
@@ -151,26 +212,38 @@
             resolve(octx.getImageData(0, 0, off.width, off.height));
           };
           img.onerror = () => resolve(null);
-          img.src = src;
+          img.src = item.img;
         });
       });
 
       Promise.all(promises).then(results => {
         patternData = results;
-        makeStitches();
+        preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+        mode = 'gallery';
         requestAnimationFrame(draw);
       });
     }
 
-    function makeStitches() {
+    function playAudioFor(index) {
+      currentAudio.pause();
+      currentAudio.src = items[index].audio;
+      currentAudio.currentTime = 0;
+      currentAudio.play().catch(() => {}); 
+    }
+
+    function startKnitting(index) {
+      clearTimeout(nextTimer);
+      currentIndex = index;
+      mode = 'knitting';
+      frameCount = 0;
       cx = width;
       tcx = width / 2;
+
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
       stitches = [];
 
-      const imgData = patternData[pattern];
-
+      const imgData = patternData[currentIndex];
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
           let x = map(col, 0, cols - 1, -height / 2.05, height / 2.05);
@@ -186,58 +259,140 @@
             b = imgData.data[idx + 2];
           }
           let colorStr = `rgba(${r}, ${g}, ${b}, ${200 / 255})`;
-
           let scol = (row % 2) ? (cols - col) : col;
           stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
         }
       }
+
+      playAudioFor(currentIndex);
+    }
+
+    function enterFullscreen() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      }
+    }
+
+    function exitToGallery() {
+      clearTimeout(nextTimer);
+      currentAudio.pause();
+      stitches = [];
+      mode = 'gallery';
+      galleryOffsetY = 0;
+      targetGalleryOffsetY = 0;
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
     }
 
     function draw() {
-      frameCount++;
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
 
-      cx = lerp(cx, tcx, 0.1);
-      stitches = stitches.filter(s => s.alive);
-
-      ctx.save();
-      ctx.translate(cx, zoom * height / 2 - (zoom - 1) * Math.min(frameCount / 6, height));
-      zoom = lerp(zoom, tzoom, 0.1);
-      ctx.scale(zoom, zoom);
-
-      ctx.drawImage(finished, -width / 2, -height / 2);
-
-      for (let s of stitches) {
-        if (frameCount * 6 > s.id) {
-          s.move();
-          s.show();
+      if (mode === 'gallery') {
+        galleryOffsetY = lerp(galleryOffsetY, targetGalleryOffsetY, 0.15);
+        if (preRenderedCanvases[currentIndex]) {
+          ctx.drawImage(preRenderedCanvases[currentIndex], 0, galleryOffsetY);
         }
-      }
-      ctx.restore();
+      } else {
+        if (mode === 'knitting') {
+          frameCount++;
+          cx = lerp(cx, tcx, 0.1);
+          stitches = stitches.filter(s => s.alive);
 
+          // Если все стежки закончили полёт — ждём 3 секунды и запускаем следующую картину
+          if (stitches.length === 0) {
+            mode = 'waiting';
+            nextTimer = setTimeout(() => {
+              tcx = -width;
+              setTimeout(() => {
+                const nextIdx = (currentIndex + 1) % items.length;
+                startKnitting(nextIdx);
+              }, 600);
+            }, 3000);
+          }
+        } else if (mode === 'waiting') {
+          cx = lerp(cx, tcx, 0.1);
+        }
+
+        ctx.save();
+        ctx.translate(cx, height / 2);
+        ctx.drawImage(finished, -width / 2, -height / 2);
+
+        for (let s of stitches) {
+          if (frameCount * 6 > s.id) {
+            if (mode === 'knitting') s.move();
+            s.show();
+          }
+        }
+        ctx.restore();
+      }
       requestAnimationFrame(draw);
     }
 
+    // Колёсико мыши: на главном экране листает картины
     window.addEventListener('wheel', (event) => {
-      tzoom += event.deltaY / 500;
-      tzoom = constrain(tzoom, 1, 4);
       event.preventDefault();
+      if (mode !== 'gallery' || wheelLock) return;
+      wheelLock = true;
+      setTimeout(() => { wheelLock = false; }, 250);
+      if (event.deltaY > 0) {
+        currentIndex = (currentIndex + 1) % items.length;
+        galleryOffsetY = height * 0.25;
+      } else {
+        currentIndex = (currentIndex - 1 + items.length) % items.length;
+        galleryOffsetY = -height * 0.25;
+      }
+      targetGalleryOffsetY = 0;
     }, { passive: false });
 
-    window.addEventListener('mousedown', () => {
-      pattern = (pattern + 1) % imageNames.length;
-      stitches = [];
-      frameCount = -60;
-      tzoom = 1;
-      tcx = -width;
-      setTimeout(makeStitches, 1000);
+    // Клик мышью: старт из галереи ИЛИ пауза/продолжение во время вязания
+    window.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (mode === 'gallery') {
+        enterFullscreen();
+        startKnitting(currentIndex);
+      } else if (mode === 'knitting') {
+        mode = 'paused';
+        currentAudio.pause();
+      } else if (mode === 'paused') {
+        mode = 'knitting';
+        currentAudio.play().catch(() => {});
+      }
+    });
+
+    // Esc: выход на главный экран галереи
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mode !== 'gallery') {
+        exitToGallery();
+      }
+    });
+
+    // Поддержка выхода из Fullscreen средствами самого браузера (если браузер перехватил Esc)
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && mode !== 'gallery') {
+        exitToGallery();
+      }
+    });
+
+    // Адаптация при изменении размера окна (вход/выход из Fullscreen)
+    window.addEventListener('resize', () => {
+      width = canvas.width = finished.width = window.innerWidth;
+      height = canvas.height = finished.height = window.innerHeight;
+      if (patternData.length > 0) {
+        preRenderedCanvases = patternData.map(data => buildPreRenderedCanvas(data));
+      }
+      if (mode === 'knitting' || mode === 'waiting') {
+        tcx = width / 2;
+        cx = width / 2;
+      }
     });
 
     loadImages();
   </script>
 </body>
 </html>
-
 
 
