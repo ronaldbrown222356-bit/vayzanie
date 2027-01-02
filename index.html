@@ -296,54 +296,40 @@
     function drawFurTexture(ctx, w, h) {
       ctx.fillStyle = '#1a1a1a';
       ctx.fillRect(0, 0, w, h);
-      const hairLength = 15;
-      const density = 8;
+      const density = 6;
       for (let y = 0; y < h; y += density) {
         for (let x = 0; x < w; x += density) {
-          const angle = (Math.random() - 0.5) * 0.5;
-          const shade = 25 + Math.random() * 30;
-          ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
-          ctx.lineWidth = 1.5;
+          const angle = (Math.random() - 0.5) * 0.8;
+          const len = 8 + Math.random() * 8;
+          const shade = 180 + Math.random() * 60;
+          ctx.strokeStyle = `rgba(${shade},${shade},${shade + 10},0.6)`;
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.moveTo(x, y);
-          ctx.quadraticCurveTo(x + Math.sin(angle) * 5, y - hairLength/2, x + Math.sin(angle) * 8, y - hairLength);
+          ctx.quadraticCurveTo(x + Math.sin(angle) * 4, y - len/2, x + Math.sin(angle) * 6, y - len);
           ctx.stroke();
         }
       }
     }
 
-    function drawNeuralTexture(ctx, w, h) {
+    function drawPixelTexture(ctx, w, h) {
       ctx.fillStyle = '#0a0a0a';
       ctx.fillRect(0, 0, w, h);
-      const nodes = [];
-      const nodeCount = 80;
-      for (let i = 0; i < nodeCount; i++) {
-        nodes.push({ x: Math.random() * w, y: Math.random() * h });
-      }
-      ctx.strokeStyle = 'rgba(100, 150, 255, 0.3)';
-      ctx.lineWidth = 1;
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
-          const dist = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
-          if (dist < 80) {
-            ctx.beginPath();
-            ctx.moveTo(nodes[i].x, nodes[i].y);
-            ctx.lineTo(nodes[j].x, nodes[j].y);
-            ctx.stroke();
+      const size = 8;
+      for (let y = 0; y < h; y += size) {
+        for (let x = 0; x < w; x += size) {
+          if (Math.random() > 0.5) {
+            const hue = Math.random() * 360;
+            ctx.fillStyle = `hsla(${hue}, 70%, 50%, 0.3)`;
+            ctx.fillRect(x, y, size - 1, size - 1);
           }
         }
       }
-      ctx.fillStyle = 'rgba(150, 200, 255, 0.6)';
-      nodes.forEach(n => {
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, 3, 0, Math.PI * 2);
-        ctx.fill();
-      });
     }
 
     function drawTexture(ctx, w, h, technique) {
       if (technique === 'fur') drawFurTexture(ctx, w, h);
-      else if (technique === 'neural') drawNeuralTexture(ctx, w, h);
+      else if (technique === 'pixel') drawPixelTexture(ctx, w, h);
       else drawStockinetteTexture(ctx, w, h);
     }
 
@@ -416,12 +402,12 @@
             card.appendChild(tr);
 
             const bl = document.createElement('div');
-            bl.className = 'corner corner-bl' + (activeTechnique[itemIndex] === 'neural' ? ' active' : '');
+            bl.className = 'corner corner-bl' + (activeTechnique[itemIndex] === 'pixel' ? ' active' : '');
             bl.textContent = 'kG';
-            bl.title = 'Neural Bioluminescence';
+            bl.title = 'Shimmering Pixels';
             bl.addEventListener('click', (e) => {
               e.stopPropagation();
-              setActiveTechnique(itemIndex, 'neural', card, bgCanvas, bgCtx);
+              setActiveTechnique(itemIndex, 'pixel', card, bgCanvas, bgCtx);
             });
             card.appendChild(bl);
 
@@ -473,7 +459,7 @@
       card.querySelectorAll('.corner').forEach(c => c.classList.remove('active'));
       const corners = card.querySelectorAll('.corner');
       if (technique === 'stockinette') corners[1].classList.add('active');
-      else if (technique === 'neural') corners[2].classList.add('active');
+      else if (technique === 'pixel') corners[2].classList.add('active');
       else if (technique === 'fur') corners[3].classList.add('active');
     }
 
@@ -572,7 +558,7 @@
 
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
-    const MIN_KNITTING_FRAMES = 3600; // 60 секунд при 60fps
+    const MIN_KNITTING_FRAMES = 3600;
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -593,7 +579,7 @@
     }
 
     class Stitch {
-      constructor(x, y, ang, len, colorStr, row, col, technique) {
+      constructor(x, y, ang, len, colorStr, row, col, technique, r, g, b) {
         this.x = -x / 2; this.y = height / 2;
         this.tx = x; this.ty = y;
         this.ang = 0; this.tang = ang;
@@ -604,7 +590,17 @@
         this.t = 0; this.id = row * cols + col;
         this.phase = Math.random() * Math.PI * 2;
         this.windOffset = random(-0.3, 0.3);
+        this.r = r; this.g = g; this.b = b;
+        
+        // Для меха: серый цвет изначально
+        this.furGray = 180 + Math.random() * 60;
+        this.furRevealed = false;
+        
+        // Для пикселей: случайный порядок появления
+        this.pixelAppearFrame = Math.floor(Math.random() * MIN_KNITTING_FRAMES);
+        this.pixelShimmer = Math.random() * Math.PI * 2;
       }
+      
       show() {
         let dang = map(this.y, height / 2, this.ty, 0, Math.PI);
         let mult = 1 + 3 * Math.sin(dang);
@@ -613,37 +609,63 @@
         ctx.rotate(this.ang);
         ctx.lineWidth = 1;
         ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-        ctx.fillStyle = this.color;
         
         if (this.technique === 'fur') {
-          // Мех: тонкие волоски с покачиванием
-          const wind = Math.sin(frameCount * 0.05 + this.phase) * this.windOffset;
+          // Мех: реалистичные волоски
+          const wind = Math.sin(frameCount * 0.03 + this.phase) * this.windOffset;
           ctx.rotate(wind);
-          const hairLen = this.len * 1.5;
-          const hairWidth = this.len / 8;
-          ctx.beginPath();
-          ctx.moveTo(-hairWidth/2, 0);
-          ctx.quadraticCurveTo(-hairWidth/3, -hairLen/2, 0, -hairLen);
-          ctx.quadraticCurveTo(hairWidth/3, -hairLen/2, hairWidth/2, 0);
-          ctx.fill();
-        } else if (this.technique === 'neural') {
-          // Нейронное свечение: пульсирующие частицы
-          const pulse = 0.7 + 0.3 * Math.sin(frameCount * 0.1 + this.phase);
-          ctx.globalAlpha = pulse;
-          ctx.shadowBlur = 15;
-          ctx.shadowColor = this.color;
-          ctx.beginPath();
-          ctx.arc(0, 0, this.len / 3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
+          
+          const hairLen = this.len * 2;
+          const hairWidth = this.len / 6;
+          
+          // Цвет: серый если не раскрыт, цветной если раскрыт
+          let r, g, b;
+          if (this.furRevealed) {
+            r = this.r; g = this.g; b = this.b;
+          } else {
+            r = this.furGray; g = this.furGray - 10; b = this.furGray + 5;
+          }
+          
+          // Рисуем несколько волосков для объема
+          for (let i = 0; i < 3; i++) {
+            const offset = (i - 1) * hairWidth / 3;
+            const lenVar = hairLen * (0.8 + Math.random() * 0.4);
+            
+            // Градиент от корня к кончику
+            const grad = ctx.createLinearGradient(0, 0, 0, -lenVar);
+            grad.addColorStop(0, `rgba(${r * 0.6},${g * 0.6},${b * 0.6},0.9)`);
+            grad.addColorStop(0.5, `rgba(${r},${g},${b},0.8)`);
+            grad.addColorStop(1, `rgba(${Math.min(255, r + 40)},${Math.min(255, g + 40)},${Math.min(255, b + 40)},0.6)`);
+            
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(offset - hairWidth/4, 0);
+            ctx.quadraticCurveTo(offset - hairWidth/6, -lenVar/2, offset, -lenVar);
+            ctx.quadraticCurveTo(offset + hairWidth/6, -lenVar/2, offset + hairWidth/4, 0);
+            ctx.fill();
+          }
+        } else if (this.technique === 'pixel') {
+          // Пиксели: переливающиеся квадратики
+          const shimmer = 0.7 + 0.3 * Math.sin(frameCount * 0.1 + this.pixelShimmer);
+          const size = this.len * 0.8;
+          
+          ctx.globalAlpha = shimmer;
+          ctx.fillStyle = this.color;
+          ctx.fillRect(-size/2, -size/2, size, size);
+          
+          // Блик
+          ctx.fillStyle = `rgba(255,255,255,${0.3 * shimmer})`;
+          ctx.fillRect(-size/2, -size/2, size/3, size/3);
         } else {
           // Stockinette: обычные петли
+          ctx.fillStyle = this.color;
           ctx.beginPath();
           ctx.ellipse(0, 0, this.len / 5, (mult * this.len) / 2, 0, 0, Math.PI * 2);
           ctx.fill(); ctx.stroke();
         }
         ctx.restore();
       }
+      
       stamp() {
         fctx.save();
         fctx.translate(width / 2, height / 2);
@@ -652,32 +674,49 @@
         fctx.strokeStyle = 'rgba(255,255,255,0.12)';
         fctx.scale(random(0.8, 1.1), 1);
         fctx.rotate(this.ang);
-        fctx.fillStyle = this.color;
         
         if (this.technique === 'fur') {
-          const wind = Math.sin(frameCount * 0.05 + this.phase) * this.windOffset;
+          const wind = Math.sin(frameCount * 0.03 + this.phase) * this.windOffset;
           fctx.rotate(wind);
-          const hairLen = this.len * 1.5;
-          const hairWidth = this.len / 8;
-          fctx.beginPath();
-          fctx.moveTo(-hairWidth/2, 0);
-          fctx.quadraticCurveTo(-hairWidth/3, -hairLen/2, 0, -hairLen);
-          fctx.quadraticCurveTo(hairWidth/3, -hairLen/2, hairWidth/2, 0);
-          fctx.fill();
-        } else if (this.technique === 'neural') {
-          fctx.shadowBlur = 15;
-          fctx.shadowColor = this.color;
-          fctx.beginPath();
-          fctx.arc(0, 0, this.len / 3, 0, Math.PI * 2);
-          fctx.fill();
-          fctx.shadowBlur = 0;
+          const hairLen = this.len * 2;
+          const hairWidth = this.len / 6;
+          let r, g, b;
+          if (this.furRevealed) {
+            r = this.r; g = this.g; b = this.b;
+          } else {
+            r = this.furGray; g = this.furGray - 10; b = this.furGray + 5;
+          }
+          for (let i = 0; i < 3; i++) {
+            const offset = (i - 1) * hairWidth / 3;
+            const lenVar = hairLen * (0.8 + Math.random() * 0.4);
+            const grad = fctx.createLinearGradient(0, 0, 0, -lenVar);
+            grad.addColorStop(0, `rgba(${r * 0.6},${g * 0.6},${b * 0.6},0.9)`);
+            grad.addColorStop(0.5, `rgba(${r},${g},${b},0.8)`);
+            grad.addColorStop(1, `rgba(${Math.min(255, r + 40)},${Math.min(255, g + 40)},${Math.min(255, b + 40)},0.6)`);
+            fctx.fillStyle = grad;
+            fctx.beginPath();
+            fctx.moveTo(offset - hairWidth/4, 0);
+            fctx.quadraticCurveTo(offset - hairWidth/6, -lenVar/2, offset, -lenVar);
+            fctx.quadraticCurveTo(offset + hairWidth/6, -lenVar/2, offset + hairWidth/4, 0);
+            fctx.fill();
+          }
+        } else if (this.technique === 'pixel') {
+          const shimmer = 0.7 + 0.3 * Math.sin(frameCount * 0.1 + this.pixelShimmer);
+          const size = this.len * 0.8;
+          fctx.globalAlpha = shimmer;
+          fctx.fillStyle = this.color;
+          fctx.fillRect(-size/2, -size/2, size, size);
+          fctx.fillStyle = `rgba(255,255,255,${0.3 * shimmer})`;
+          fctx.fillRect(-size/2, -size/2, size/3, size/3);
         } else {
+          fctx.fillStyle = this.color;
           fctx.beginPath();
           fctx.ellipse(0, 0, this.len / 5, this.len / 2, 0, 0, Math.PI * 2);
           fctx.fill(); fctx.stroke();
         }
         fctx.restore();
       }
+      
       move() {
         let q = maclaurinCosine(this.t);
         this.t = constrain(this.t + 0.015, 0.0, 1.0);
@@ -689,6 +728,20 @@
         } else {
           this.ang = Math.PI / 2 + Math.atan2(this.ty - this.y, this.tx - this.x);
         }
+        
+        // Для меха: проверяем "ветер" из углов
+        if (this.technique === 'fur' && !this.furRevealed) {
+          const distFromTopLeft = Math.hypot(this.tx - (-paintingWidth/2), this.ty - (-height/2));
+          const distFromBottomRight = Math.hypot(this.tx - (paintingWidth/2), this.ty - (height/2));
+          const maxDist = Math.hypot(paintingWidth, height);
+          const windProgress = knittingFrameCount / MIN_KNITTING_FRAMES;
+          const windReach = windProgress * maxDist * 1.5;
+          
+          if (distFromTopLeft < windReach || distFromBottomRight < windReach) {
+            this.furRevealed = true;
+          }
+        }
+        
         if (this.counter > 35) {
           this.stamp(); this.alive = false;
         }
@@ -730,24 +783,32 @@
           g.strokeStyle = 'rgba(255,255,255,0.12)';
           g.scale(random(0.8, 1.1), 1);
           g.rotate(ang);
-          g.fillStyle = `rgba(${r},${gr},${b},${200/255})`;
           
           if (technique === 'fur') {
-            const hairLen = len * 1.5;
-            const hairWidth = len / 8;
-            g.beginPath();
-            g.moveTo(-hairWidth/2, 0);
-            g.quadraticCurveTo(-hairWidth/3, -hairLen/2, 0, -hairLen);
-            g.quadraticCurveTo(hairWidth/3, -hairLen/2, hairWidth/2, 0);
-            g.fill();
-          } else if (technique === 'neural') {
-            g.shadowBlur = 15;
-            g.shadowColor = `rgba(${r},${gr},${b},1)`;
-            g.beginPath();
-            g.arc(0, 0, len / 3, 0, Math.PI * 2);
-            g.fill();
-            g.shadowBlur = 0;
+            const hairLen = len * 2;
+            const hairWidth = len / 6;
+            for (let i = 0; i < 3; i++) {
+              const offset = (i - 1) * hairWidth / 3;
+              const lenVar = hairLen * (0.8 + Math.random() * 0.4);
+              const grad = g.createLinearGradient(0, 0, 0, -lenVar);
+              grad.addColorStop(0, `rgba(${r * 0.6},${gr * 0.6},${b * 0.6},0.9)`);
+              grad.addColorStop(0.5, `rgba(${r},${gr},${b},0.8)`);
+              grad.addColorStop(1, `rgba(${Math.min(255, r + 40)},${Math.min(255, gr + 40)},${Math.min(255, b + 40)},0.6)`);
+              g.fillStyle = grad;
+              g.beginPath();
+              g.moveTo(offset - hairWidth/4, 0);
+              g.quadraticCurveTo(offset - hairWidth/6, -lenVar/2, offset, -lenVar);
+              g.quadraticCurveTo(offset + hairWidth/6, -lenVar/2, offset + hairWidth/4, 0);
+              g.fill();
+            }
+          } else if (technique === 'pixel') {
+            const size = len * 0.8;
+            g.fillStyle = `rgba(${r},${gr},${b},0.9)`;
+            g.fillRect(-size/2, -size/2, size, size);
+            g.fillStyle = `rgba(255,255,255,0.3)`;
+            g.fillRect(-size/2, -size/2, size/3, size/3);
           } else {
+            g.fillStyle = `rgba(${r},${gr},${b},${200/255})`;
             g.beginPath();
             g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
             g.fill(); g.stroke();
@@ -867,7 +928,7 @@
             }
             let colorStr = `rgba(${r},${g},${b},${200/255})`;
             let scol = (row % 2) ? (cols - col) : col;
-            stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol, technique));
+            stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol, technique, r, g, b));
           }
         }
       }
