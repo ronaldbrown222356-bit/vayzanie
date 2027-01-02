@@ -45,37 +45,22 @@
     #scrollContainer:active { cursor: grabbing; }
     #scrollContainer::-webkit-scrollbar { display: none; }
 
-    /* ПРАВКА 3: grid с пустой строкой 90px сверху для поиска */
     .page {
       flex: 0 0 100vw; width: 100vw; height: 100%;
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       grid-template-rows: 90px 42% 12% 42%;
-      padding: 0;
-      gap: 0;
-      align-items: stretch;
+      padding: 0; gap: 0; align-items: stretch;
     }
 
     .card-slot { display: flex; padding: 15px; }
-    /* ПРАВКА 3: плашки в строках 2 и 4 (ниже поиска) */
-    .card-slot.top-left { 
-      grid-row: 2; grid-column: 1;
-      justify-content: flex-start; align-items: center;
-    }
-    .card-slot.top-right { 
-      grid-row: 2; grid-column: 3;
-      justify-content: flex-end; align-items: center;
-    }
-    .card-slot.bottom-left { 
-      grid-row: 4; grid-column: 1;
-      justify-content: flex-start; align-items: center;
-    }
-    .card-slot.bottom-right { 
-      grid-row: 4; grid-column: 3;
-      justify-content: flex-end; align-items: center;
-    }
+    .card-slot.top-left { grid-row: 2; grid-column: 1; justify-content: flex-start; align-items: center; }
+    .card-slot.top-right { grid-row: 2; grid-column: 3; justify-content: flex-end; align-items: center; }
+    .card-slot.bottom-left { grid-row: 4; grid-column: 1; justify-content: flex-start; align-items: center; }
+    .card-slot.bottom-right { grid-row: 4; grid-column: 3; justify-content: flex-end; align-items: center; }
 
     .card {
+      position: relative;
       width: 100%; max-width: 720px;
       height: 85%; max-height: 420px;
       background: rgba(255,255,255,0.04);
@@ -85,6 +70,7 @@
       justify-content: center; align-items: center;
       text-align: center; color: #fff;
       transition: all 0.3s; cursor: pointer;
+      overflow: hidden;
     }
     .card:hover {
       background: rgba(255,255,255,0.08);
@@ -98,9 +84,87 @@
     }
     .card.empty:hover { transform: none; background: rgba(255,255,255,0.02); }
 
-    .card-title { font-size: 62px; font-weight: 700; margin-bottom: 20px; }
-    .card-year { font-size: 48px; margin-bottom: 16px; opacity: 0.85; }
-    .card-author { font-size: 44px; opacity: 0.75; }
+    /* Фон-текстура плашки */
+    .card-bg {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 0;
+      border-radius: 16px;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .card-content {
+      position: relative;
+      z-index: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      width: 100%; height: 100%;
+    }
+
+    .card-title { font-size: 62px; font-weight: 700; margin-bottom: 20px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+    .card-year { font-size: 48px; margin-bottom: 16px; opacity: 0.9; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
+    .card-author { font-size: 44px; opacity: 0.85; margin-bottom: 15px; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
+
+    /* Угловые элементы */
+    .corner {
+      position: absolute;
+      z-index: 2;
+      font-size: 28px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.85);
+      text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+      cursor: pointer;
+      transition: all 0.2s;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.3);
+    }
+    .corner:hover {
+      background: rgba(0,0,0,0.6);
+      transform: scale(1.1);
+    }
+    .corner.active {
+      color: #FFD700;
+      background: rgba(255,215,0,0.15);
+      border: 1px solid rgba(255,215,0,0.4);
+    }
+    .corner-tl { top: 15px; left: 15px; }
+    .corner-tr { top: 15px; right: 15px; }
+    .corner-bl { bottom: 15px; left: 15px; }
+    .corner-br { bottom: 15px; right: 15px; }
+
+    .likes {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 24px;
+    }
+    .likes .heart {
+      font-size: 26px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .likes .heart:hover { transform: scale(1.3); }
+    .likes .heart.liked { color: #FF4757; }
+
+    /* Кнопка PLAY */
+    .play-btn {
+      margin-top: 10px;
+      padding: 10px 30px;
+      font-size: 28px;
+      font-family: 'Caveat', cursive;
+      background: rgba(255,255,255,0.1);
+      border: 2px solid rgba(255,255,255,0.4);
+      border-radius: 30px;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .play-btn:hover {
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.7);
+      transform: scale(1.05);
+    }
 
     #logoContainer {
       position: fixed; top: 50%; left: 50%;
@@ -197,6 +261,15 @@
       }
     ];
 
+    // Лайки (локально)
+    const likesData = {};
+    items.forEach((_, i) => { likesData[i] = Math.floor(Math.random() * 500) + 100; });
+    const likedByUser = {};
+
+    // Активная техника для каждой картины (по умолчанию stockinette)
+    const activeTechnique = {};
+    items.forEach((_, i) => { activeTechnique[i] = 'stockinette'; });
+
     const TOTAL_PAGES = 3;
     const SLOTS_PER_PAGE = 4;
     const SLOT_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
@@ -210,6 +283,67 @@
     let filteredItems = [...items];
     let currentPage = 0;
     let isAnimatingScroll = false;
+
+    // ===== РИСОВАНИЕ ТЕКСТУР ФОНА ПЛАШЕК =====
+    function drawStockinetteTexture(ctx, w, h) {
+      ctx.fillStyle = '#2a2a2a';
+      ctx.fillRect(0, 0, w, h);
+      const size = 12;
+      for (let y = 0; y < h; y += size) {
+        for (let x = 0; x < w; x += size) {
+          const shade = 30 + Math.random() * 20;
+          ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+          ctx.beginPath();
+          ctx.ellipse(x + size/2, y + size/2, size/3, size/2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawCableTexture(ctx, w, h) {
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fillRect(0, 0, w, h);
+      const cableWidth = 20;
+      const cableHeight = 40;
+      for (let y = 0; y < h; y += cableHeight) {
+        for (let x = 0; x < w; x += cableWidth * 2) {
+          const offset = (Math.floor(y / cableHeight) % 2) * cableWidth;
+          for (let i = 0; i < 3; i++) {
+            const shade = 25 + i * 8 + Math.random() * 10;
+            ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+            ctx.beginPath();
+            ctx.ellipse(x + offset + cableWidth/2, y + i * 12 + 6, cableWidth/3, 8, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    function drawSeedTexture(ctx, w, h) {
+      ctx.fillStyle = '#222';
+      ctx.fillRect(0, 0, w, h);
+      const size = 8;
+      for (let y = 0; y < h; y += size) {
+        for (let x = 0; x < w; x += size) {
+          const isKnit = (Math.floor(x/size) + Math.floor(y/size)) % 2 === 0;
+          const shade = isKnit ? 45 : 25;
+          ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+          if (isKnit) {
+            ctx.beginPath();
+            ctx.arc(x + size/2, y + size/2, size/3, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+          }
+        }
+      }
+    }
+
+    function drawTexture(ctx, w, h, technique) {
+      if (technique === 'cable') drawCableTexture(ctx, w, h);
+      else if (technique === 'seed') drawSeedTexture(ctx, w, h);
+      else drawStockinetteTexture(ctx, w, h);
+    }
 
     function renderPages() {
       scrollContainer.innerHTML = '';
@@ -228,15 +362,92 @@
 
           const card = document.createElement('div');
           if (item) {
+            const itemIndex = items.indexOf(item);
             card.className = 'card';
-            card.innerHTML = `
+            
+            // Фон-текстура
+            const bgCanvas = document.createElement('canvas');
+            bgCanvas.className = 'card-bg';
+            bgCanvas.width = 720;
+            bgCanvas.height = 420;
+            const bgCtx = bgCanvas.getContext('2d');
+            drawTexture(bgCtx, 720, 420, activeTechnique[itemIndex]);
+            card.appendChild(bgCanvas);
+
+            // Контент
+            const content = document.createElement('div');
+            content.className = 'card-content';
+            content.innerHTML = `
               <div class="card-title">"${item.title}"</div>
               <div class="card-year">${item.year}</div>
               <div class="card-author">${item.author}</div>
+              <button class="play-btn">▶ PLAY</button>
             `;
-            card.addEventListener('click', (e) => {
+            card.appendChild(content);
+
+            // Угловые элементы
+            const tl = document.createElement('div');
+            tl.className = 'corner corner-tl likes';
+            const heart = document.createElement('span');
+            heart.className = 'heart' + (likedByUser[itemIndex] ? ' liked' : '');
+            heart.textContent = '♥';
+            const count = document.createElement('span');
+            count.textContent = likesData[itemIndex];
+            tl.appendChild(heart);
+            tl.appendChild(count);
+            tl.addEventListener('click', (e) => {
               e.stopPropagation();
-              startKnitting(items.indexOf(item));
+              if (!likedByUser[itemIndex]) {
+                likedByUser[itemIndex] = true;
+                likesData[itemIndex]++;
+                heart.classList.add('liked');
+                count.textContent = likesData[itemIndex];
+              }
+            });
+            card.appendChild(tl);
+
+            const tr = document.createElement('div');
+            tr.className = 'corner corner-tr' + (activeTechnique[itemIndex] === 'stockinette' ? ' active' : '');
+            tr.textContent = 'kG';
+            tr.title = 'Stockinette stitch';
+            tr.addEventListener('click', (e) => {
+              e.stopPropagation();
+              setActiveTechnique(itemIndex, 'stockinette', card, bgCanvas, bgCtx);
+            });
+            card.appendChild(tr);
+
+            const bl = document.createElement('div');
+            bl.className = 'corner corner-bl' + (activeTechnique[itemIndex] === 'seed' ? ' active' : '');
+            bl.textContent = 'kG';
+            bl.title = 'Seed stitch';
+            bl.addEventListener('click', (e) => {
+              e.stopPropagation();
+              setActiveTechnique(itemIndex, 'seed', card, bgCanvas, bgCtx);
+            });
+            card.appendChild(bl);
+
+            const br = document.createElement('div');
+            br.className = 'corner corner-br' + (activeTechnique[itemIndex] === 'cable' ? ' active' : '');
+            br.textContent = 'kG';
+            br.title = 'Cable knit';
+            br.addEventListener('click', (e) => {
+              e.stopPropagation();
+              setActiveTechnique(itemIndex, 'cable', card, bgCanvas, bgCtx);
+            });
+            card.appendChild(br);
+
+            // PLAY кнопка
+            const playBtn = content.querySelector('.play-btn');
+            playBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              startKnitting(itemIndex);
+            });
+
+            // Клик по карточке тоже запускает
+            card.addEventListener('click', (e) => {
+              if (!e.target.closest('.corner') && !e.target.closest('.play-btn')) {
+                startKnitting(itemIndex);
+              }
             });
           } else {
             card.className = 'card empty';
@@ -257,6 +468,18 @@
         pageDots.appendChild(dot);
       }
       updateDots();
+    }
+
+    function setActiveTechnique(itemIndex, technique, card, bgCanvas, bgCtx) {
+      activeTechnique[itemIndex] = technique;
+      drawTexture(bgCtx, 720, 420, technique);
+      
+      // Обновить активные классы
+      card.querySelectorAll('.corner').forEach(c => c.classList.remove('active'));
+      const corners = card.querySelectorAll('.corner');
+      if (technique === 'stockinette') corners[1].classList.add('active');
+      else if (technique === 'seed') corners[2].classList.add('active');
+      else if (technique === 'cable') corners[3].classList.add('active');
     }
 
     function updateDots() {
@@ -377,12 +600,13 @@
     }
 
     class Stitch {
-      constructor(x, y, ang, len, colorStr, row, col) {
+      constructor(x, y, ang, len, colorStr, row, col, technique) {
         this.x = -x / 2; this.y = height / 2;
         this.tx = x; this.ty = y;
         this.ang = 0; this.tang = ang;
         this.len = len; this.color = colorStr;
         this.row = row; this.col = col;
+        this.technique = technique;
         this.counter = 0; this.alive = true;
         this.t = 0; this.id = row * cols + col;
       }
@@ -395,9 +619,27 @@
         ctx.lineWidth = 1;
         ctx.strokeStyle = 'rgba(255,255,255,0.12)';
         ctx.fillStyle = this.color;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, this.len / 5, (mult * this.len) / 2, 0, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
+        
+        if (this.technique === 'cable') {
+          // Cable: переплетённые жгуты
+          ctx.beginPath();
+          ctx.ellipse(0, 0, this.len / 4, (mult * this.len) / 2, 0.2, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(2, 0, this.len / 4, (mult * this.len) / 2, -0.2, 0, Math.PI * 2);
+          ctx.fillStyle = this.color;
+          ctx.globalAlpha = 0.7;
+          ctx.fill();
+        } else if (this.technique === 'seed') {
+          // Seed: квадратные петли
+          ctx.fillRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
+          ctx.strokeRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
+        } else {
+          // Stockinette: обычные петли (эллипс)
+          ctx.beginPath();
+          ctx.ellipse(0, 0, this.len / 5, (mult * this.len) / 2, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        }
         ctx.restore();
       }
       stamp() {
@@ -409,9 +651,19 @@
         fctx.scale(random(0.8, 1.1), 1);
         fctx.rotate(this.ang);
         fctx.fillStyle = this.color;
-        fctx.beginPath();
-        fctx.ellipse(0, 0, this.len / 5, this.len / 2, 0, 0, Math.PI * 2);
-        fctx.fill(); fctx.stroke();
+        
+        if (this.technique === 'cable') {
+          fctx.beginPath();
+          fctx.ellipse(0, 0, this.len / 4, this.len / 2, 0.2, 0, Math.PI * 2);
+          fctx.fill(); fctx.stroke();
+        } else if (this.technique === 'seed') {
+          fctx.fillRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
+          fctx.strokeRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
+        } else {
+          fctx.beginPath();
+          fctx.ellipse(0, 0, this.len / 5, this.len / 2, 0, 0, Math.PI * 2);
+          fctx.fill(); fctx.stroke();
+        }
         fctx.restore();
       }
       move() {
@@ -443,7 +695,7 @@
       currentFontSize = Math.min(width / 22, 54);
     }
 
-    function buildPreRenderedCanvas(imgData) {
+    function buildPreRenderedCanvas(imgData, technique) {
       const c = document.createElement('canvas');
       c.width = width; c.height = height;
       const g = c.getContext('2d');
@@ -467,9 +719,19 @@
           g.scale(random(0.8, 1.1), 1);
           g.rotate(ang);
           g.fillStyle = `rgba(${r},${gr},${b},${200/255})`;
-          g.beginPath();
-          g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
-          g.fill(); g.stroke();
+          
+          if (technique === 'cable') {
+            g.beginPath();
+            g.ellipse(0, 0, len / 4, len / 2, 0.2, 0, Math.PI * 2);
+            g.fill(); g.stroke();
+          } else if (technique === 'seed') {
+            g.fillRect(-len/5, -len/2, len/2.5, len);
+            g.strokeRect(-len/5, -len/2, len/2.5, len);
+          } else {
+            g.beginPath();
+            g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
+            g.fill(); g.stroke();
+          }
           g.restore();
         }
       }
@@ -494,7 +756,9 @@
       Promise.all(promises).then(results => {
         patternData = results;
         recalcLayout();
-        preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
+        preRenderedCanvases = patternData.map((data, i) => 
+          data ? buildPreRenderedCanvas(data, activeTechnique[i] || 'stockinette') : null
+        );
       });
     }
 
@@ -530,7 +794,6 @@
       if (!document.fullscreenElement) {
         if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
         else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-        else if (el.msRequestFullscreen) el.msRequestFullscreen();
       }
     }
 
@@ -568,6 +831,7 @@
       fctx.fillRect(0, 0, width, height);
       stitches = [];
 
+      const technique = activeTechnique[index] || 'stockinette';
       const imgData = patternData[currentIndex];
       if (imgData) {
         for (let row = 0; row < rows; row++) {
@@ -583,14 +847,12 @@
             }
             let colorStr = `rgba(${r},${g},${b},${200/255})`;
             let scol = (row % 2) ? (cols - col) : col;
-            stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol));
+            stitches.push(new Stitch(x, y, ang, len, colorStr, row, scol, technique));
           }
         }
       }
 
       playAudioFor(currentIndex);
-
-      // ПРАВКА 2: входим в fullscreen — убираем строки браузера
       enterFullscreen();
 
       startScreen.style.display = 'none';
@@ -616,7 +878,6 @@
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
 
-      // ПРАВКА 1: обновление только если не на паузе
       if (mode !== 'paused') {
         frameCount++;
         cx = lerp(cx, tcx, 0.1);
@@ -650,7 +911,6 @@
         }
       }
 
-      // Отрисовка картины и стежков (работает и на паузе)
       ctx.save();
       ctx.translate(cx, height / 2);
       if (preRenderedCanvases[currentIndex]) {
@@ -664,7 +924,6 @@
       }
       ctx.restore();
 
-      // ПРАВКА 1: отрисовка текста работает и на паузе (reading || paused)
       if ((mode === 'reading' || mode === 'paused') && leftLines.length > 0) {
         const fontSize = currentFontSize;
         ctx.font = `${fontSize}px 'Caveat', cursive`;
@@ -717,7 +976,6 @@
           }
         }
 
-        // Курсор мигает только когда не на паузе
         if (readingPhase === 'typing' && mode !== 'paused' && frameCount % 60 < 30) {
           const cursorHeight = fontSize * 1.2;
           const cursorYOffset = -fontSize * 0.15;
@@ -760,7 +1018,9 @@
       height = canvasEl.height = finished.height = window.innerHeight;
       if (patternData.length > 0) {
         recalcLayout();
-        preRenderedCanvases = patternData.map(data => data ? buildPreRenderedCanvas(data) : null);
+        preRenderedCanvases = patternData.map((data, i) => 
+          data ? buildPreRenderedCanvas(data, activeTechnique[i] || 'stockinette') : null
+        );
       }
     });
 
