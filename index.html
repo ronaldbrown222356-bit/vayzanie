@@ -243,6 +243,13 @@
         likes: 102,
         textLeft: 'Painted between 1503 and 1519, the Mona Lisa—likely a portrait of Lisa Gherardini, wife of Florentine merchant Francesco del Giocondo—was Leonardo\'s constant companion until his death in France in 1519, after which it entered the French royal collection. Legend says Napoleon hung it in his bedroom for years. But the painting became a true global superstar on August 21, 1911, when Italian handyman Vincenzo Peruggia simply hid inside the Louvre after closing and walked out with it under his coat. The two-year mania that followed—front-page headlines, suspect interrogations, even a young Picasso briefly questioned—turned a Renaissance portrait into the first modern viral image.',
         textRight: 'Under French heritage law the Mona Lisa is "out of commerce"—it belongs to the nation and can never be sold, so it has no official price. However, during its 1962-63 world tour, sponsored by President Kennedy, Lloyd\'s of London insured it for $100 million, a figure worth over $1 billion today. The Louvre now dedicates an entire room to it with one-way traffic flow, and roughly 10 million visitors each year pass behind bulletproof glass to meet her enigmatic smile.'
+      },
+      { 
+        img: 'pattern5.jpg', audio: 'music5.mp3',
+        title: 'Girl with a Pearl Earring', author: 'Johannes Vermeer', year: '1665',
+        likes: 102,
+        textLeft: 'Painted around 1665, Girl with a Pearl Earring is Johannes Vermeer\'s most famous work and one of the most recognized paintings in Western art. The subject is not a portrait but a "tronie"—a Dutch term for a character study focusing on an exaggerated expression or costume. The girl wears an exotic turban and an improbably large pearl earring, though art historians debate whether it\'s actually a polished tin pendant. Vermeer used only a handful of pigments, yet achieved luminous depth through his mastery of light and his signature use of expensive ultramarine blue.',
+        textRight: 'The painting remained relatively unknown until the 19th century, when it was donated to the Mauritshuis museum in The Hague. Today it\'s considered the "Mona Lisa of the North" and draws hundreds of thousands of visitors annually. In 1999, Tracy Chevalier\'s novel of the same name reimagined the painting\'s creation, later adapted into a 2003 film starring Scarlett Johansson. The painting\'s market value is incalculable—it\'s a Dutch national treasure that can never be sold—but experts estimate it would exceed $300 million at auction.'
       }
     ];
 
@@ -499,6 +506,7 @@
     let savedCharsTypedSoFar = 0;
     let savedReadingStartTime = 0;
     let savedAudioPausedByUser = false;
+    let sceneReady = false;
 
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
@@ -696,9 +704,7 @@
       }
     }
 
-    // ===== ИСПРАВЛЕНИЕ: сцена строится ПОСЛЕ входа в фуллскрин =====
     function startKnitting(index) {
-      // Ждём загрузки картинки при самом первом клике
       if (patternData.length === 0) {
         setTimeout(() => startKnitting(index), 200);
         return;
@@ -718,12 +724,15 @@
       leftLines = [];
       rightLines = [];
       stitches = [];
+      sceneReady = false;
 
       startScreen.style.display = 'none';
       canvasEl.classList.add('active');
       enterFullscreen();
 
-      // Строим сцену (текст + стежки) только когда размеры фуллскрина устоялись
+      fctx.fillStyle = '#000';
+      fctx.fillRect(0, 0, width, height);
+
       setTimeout(buildScene, 450);
 
       requestAnimationFrame(draw);
@@ -754,7 +763,7 @@
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
       stitches = [];
-      frameCount = 0; // сброс — стежки появляются каскадом, как раньше
+      frameCount = 0;
 
       const imgData = patternData[currentIndex];
       if (imgData) {
@@ -776,6 +785,7 @@
         }
       }
 
+      sceneReady = true;
       playAudioFor(currentIndex);
     }
 
@@ -829,18 +839,20 @@
         }
       }
 
-      ctx.save();
-      ctx.translate(cx, height / 2);
-      if (preRenderedCanvases[currentIndex]) {
-        ctx.drawImage(finished, -width / 2, -height / 2);
-      }
-      for (let s of stitches) {
-        if (frameCount * 6 > s.id) {
-          if (mode === 'knitting') s.move();
-          s.show();
+      if (sceneReady) {
+        ctx.save();
+        ctx.translate(cx, height / 2);
+        if (preRenderedCanvases[currentIndex]) {
+          ctx.drawImage(finished, -width / 2, -height / 2);
         }
+        for (let s of stitches) {
+          if (frameCount * 6 > s.id) {
+            if (mode === 'knitting') s.move();
+            s.show();
+          }
+        }
+        ctx.restore();
       }
-      ctx.restore();
 
       if ((mode === 'reading' || mode === 'paused') && leftLines.length > 0) {
         const fontSize = currentFontSize;
