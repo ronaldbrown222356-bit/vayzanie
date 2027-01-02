@@ -84,7 +84,6 @@
     }
     .card.empty:hover { transform: none; background: rgba(255,255,255,0.02); }
 
-    /* Фон-текстура плашки */
     .card-bg {
       position: absolute;
       top: 0; left: 0; width: 100%; height: 100%;
@@ -106,7 +105,6 @@
     .card-year { font-size: 48px; margin-bottom: 16px; opacity: 0.9; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
     .card-author { font-size: 44px; opacity: 0.85; margin-bottom: 15px; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
 
-    /* Угловые элементы */
     .corner {
       position: absolute;
       z-index: 2;
@@ -146,7 +144,6 @@
     .likes .heart:hover { transform: scale(1.3); }
     .likes .heart.liked { color: #FF4757; }
 
-    /* Кнопка PLAY */
     .play-btn {
       margin-top: 10px;
       padding: 10px 30px;
@@ -261,12 +258,9 @@
       }
     ];
 
-    // Лайки (локально)
     const likesData = {};
     items.forEach((_, i) => { likesData[i] = Math.floor(Math.random() * 500) + 100; });
     const likedByUser = {};
-
-    // Активная техника для каждой картины (по умолчанию stockinette)
     const activeTechnique = {};
     items.forEach((_, i) => { activeTechnique[i] = 'stockinette'; });
 
@@ -284,7 +278,6 @@
     let currentPage = 0;
     let isAnimatingScroll = false;
 
-    // ===== РИСОВАНИЕ ТЕКСТУР ФОНА ПЛАШЕК =====
     function drawStockinetteTexture(ctx, w, h) {
       ctx.fillStyle = '#2a2a2a';
       ctx.fillRect(0, 0, w, h);
@@ -300,48 +293,57 @@
       }
     }
 
-    function drawCableTexture(ctx, w, h) {
+    function drawFurTexture(ctx, w, h) {
       ctx.fillStyle = '#1a1a1a';
       ctx.fillRect(0, 0, w, h);
-      const cableWidth = 20;
-      const cableHeight = 40;
-      for (let y = 0; y < h; y += cableHeight) {
-        for (let x = 0; x < w; x += cableWidth * 2) {
-          const offset = (Math.floor(y / cableHeight) % 2) * cableWidth;
-          for (let i = 0; i < 3; i++) {
-            const shade = 25 + i * 8 + Math.random() * 10;
-            ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
-            ctx.beginPath();
-            ctx.ellipse(x + offset + cableWidth/2, y + i * 12 + 6, cableWidth/3, 8, 0.3, 0, Math.PI * 2);
-            ctx.fill();
-          }
+      const hairLength = 15;
+      const density = 8;
+      for (let y = 0; y < h; y += density) {
+        for (let x = 0; x < w; x += density) {
+          const angle = (Math.random() - 0.5) * 0.5;
+          const shade = 25 + Math.random() * 30;
+          ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x + Math.sin(angle) * 5, y - hairLength/2, x + Math.sin(angle) * 8, y - hairLength);
+          ctx.stroke();
         }
       }
     }
 
-    function drawSeedTexture(ctx, w, h) {
-      ctx.fillStyle = '#222';
+    function drawNeuralTexture(ctx, w, h) {
+      ctx.fillStyle = '#0a0a0a';
       ctx.fillRect(0, 0, w, h);
-      const size = 8;
-      for (let y = 0; y < h; y += size) {
-        for (let x = 0; x < w; x += size) {
-          const isKnit = (Math.floor(x/size) + Math.floor(y/size)) % 2 === 0;
-          const shade = isKnit ? 45 : 25;
-          ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
-          if (isKnit) {
+      const nodes = [];
+      const nodeCount = 80;
+      for (let i = 0; i < nodeCount; i++) {
+        nodes.push({ x: Math.random() * w, y: Math.random() * h });
+      }
+      ctx.strokeStyle = 'rgba(100, 150, 255, 0.3)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dist = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+          if (dist < 80) {
             ctx.beginPath();
-            ctx.arc(x + size/2, y + size/2, size/3, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+            ctx.moveTo(nodes[i].x, nodes[i].y);
+            ctx.lineTo(nodes[j].x, nodes[j].y);
+            ctx.stroke();
           }
         }
       }
+      ctx.fillStyle = 'rgba(150, 200, 255, 0.6)';
+      nodes.forEach(n => {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
     }
 
     function drawTexture(ctx, w, h, technique) {
-      if (technique === 'cable') drawCableTexture(ctx, w, h);
-      else if (technique === 'seed') drawSeedTexture(ctx, w, h);
+      if (technique === 'fur') drawFurTexture(ctx, w, h);
+      else if (technique === 'neural') drawNeuralTexture(ctx, w, h);
       else drawStockinetteTexture(ctx, w, h);
     }
 
@@ -365,7 +367,6 @@
             const itemIndex = items.indexOf(item);
             card.className = 'card';
             
-            // Фон-текстура
             const bgCanvas = document.createElement('canvas');
             bgCanvas.className = 'card-bg';
             bgCanvas.width = 720;
@@ -374,7 +375,6 @@
             drawTexture(bgCtx, 720, 420, activeTechnique[itemIndex]);
             card.appendChild(bgCanvas);
 
-            // Контент
             const content = document.createElement('div');
             content.className = 'card-content';
             content.innerHTML = `
@@ -385,7 +385,6 @@
             `;
             card.appendChild(content);
 
-            // Угловые элементы
             const tl = document.createElement('div');
             tl.className = 'corner corner-tl likes';
             const heart = document.createElement('span');
@@ -409,7 +408,7 @@
             const tr = document.createElement('div');
             tr.className = 'corner corner-tr' + (activeTechnique[itemIndex] === 'stockinette' ? ' active' : '');
             tr.textContent = 'kG';
-            tr.title = 'Stockinette stitch';
+            tr.title = 'Classic Knit Stitch';
             tr.addEventListener('click', (e) => {
               e.stopPropagation();
               setActiveTechnique(itemIndex, 'stockinette', card, bgCanvas, bgCtx);
@@ -417,33 +416,31 @@
             card.appendChild(tr);
 
             const bl = document.createElement('div');
-            bl.className = 'corner corner-bl' + (activeTechnique[itemIndex] === 'seed' ? ' active' : '');
+            bl.className = 'corner corner-bl' + (activeTechnique[itemIndex] === 'neural' ? ' active' : '');
             bl.textContent = 'kG';
-            bl.title = 'Seed stitch';
+            bl.title = 'Neural Bioluminescence';
             bl.addEventListener('click', (e) => {
               e.stopPropagation();
-              setActiveTechnique(itemIndex, 'seed', card, bgCanvas, bgCtx);
+              setActiveTechnique(itemIndex, 'neural', card, bgCanvas, bgCtx);
             });
             card.appendChild(bl);
 
             const br = document.createElement('div');
-            br.className = 'corner corner-br' + (activeTechnique[itemIndex] === 'cable' ? ' active' : '');
+            br.className = 'corner corner-br' + (activeTechnique[itemIndex] === 'fur' ? ' active' : '');
             br.textContent = 'kG';
-            br.title = 'Cable knit';
+            br.title = 'Realistic Fur';
             br.addEventListener('click', (e) => {
               e.stopPropagation();
-              setActiveTechnique(itemIndex, 'cable', card, bgCanvas, bgCtx);
+              setActiveTechnique(itemIndex, 'fur', card, bgCanvas, bgCtx);
             });
             card.appendChild(br);
 
-            // PLAY кнопка
             const playBtn = content.querySelector('.play-btn');
             playBtn.addEventListener('click', (e) => {
               e.stopPropagation();
               startKnitting(itemIndex);
             });
 
-            // Клик по карточке тоже запускает
             card.addEventListener('click', (e) => {
               if (!e.target.closest('.corner') && !e.target.closest('.play-btn')) {
                 startKnitting(itemIndex);
@@ -473,13 +470,11 @@
     function setActiveTechnique(itemIndex, technique, card, bgCanvas, bgCtx) {
       activeTechnique[itemIndex] = technique;
       drawTexture(bgCtx, 720, 420, technique);
-      
-      // Обновить активные классы
       card.querySelectorAll('.corner').forEach(c => c.classList.remove('active'));
       const corners = card.querySelectorAll('.corner');
       if (technique === 'stockinette') corners[1].classList.add('active');
-      else if (technique === 'seed') corners[2].classList.add('active');
-      else if (technique === 'cable') corners[3].classList.add('active');
+      else if (technique === 'neural') corners[2].classList.add('active');
+      else if (technique === 'fur') corners[3].classList.add('active');
     }
 
     function updateDots() {
@@ -491,7 +486,6 @@
       if (isAnimatingScroll) return;
       currentPage = ((p % TOTAL_PAGES) + TOTAL_PAGES) % TOTAL_PAGES;
       const target = currentPage * window.innerWidth;
-      
       if (smooth) {
         isAnimatingScroll = true;
         scrollContainer.scrollTo({ left: target, behavior: 'smooth' });
@@ -552,7 +546,6 @@
 
     renderPages();
 
-    // ===== KNITTING ENGINE =====
     const ctx = canvasEl.getContext('2d');
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
@@ -579,7 +572,7 @@
 
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
-    const MIN_KNITTING_FRAMES = 180;
+    const MIN_KNITTING_FRAMES = 3600; // 60 секунд при 60fps
 
     const lerp = (a, b, t) => a + (b - a) * t;
     const constrain = (val, min, max) => Math.max(min, Math.min(max, val));
@@ -609,6 +602,8 @@
         this.technique = technique;
         this.counter = 0; this.alive = true;
         this.t = 0; this.id = row * cols + col;
+        this.phase = Math.random() * Math.PI * 2;
+        this.windOffset = random(-0.3, 0.3);
       }
       show() {
         let dang = map(this.y, height / 2, this.ty, 0, Math.PI);
@@ -620,22 +615,29 @@
         ctx.strokeStyle = 'rgba(255,255,255,0.12)';
         ctx.fillStyle = this.color;
         
-        if (this.technique === 'cable') {
-          // Cable: переплетённые жгуты
+        if (this.technique === 'fur') {
+          // Мех: тонкие волоски с покачиванием
+          const wind = Math.sin(frameCount * 0.05 + this.phase) * this.windOffset;
+          ctx.rotate(wind);
+          const hairLen = this.len * 1.5;
+          const hairWidth = this.len / 8;
           ctx.beginPath();
-          ctx.ellipse(0, 0, this.len / 4, (mult * this.len) / 2, 0.2, 0, Math.PI * 2);
-          ctx.fill(); ctx.stroke();
-          ctx.beginPath();
-          ctx.ellipse(2, 0, this.len / 4, (mult * this.len) / 2, -0.2, 0, Math.PI * 2);
-          ctx.fillStyle = this.color;
-          ctx.globalAlpha = 0.7;
+          ctx.moveTo(-hairWidth/2, 0);
+          ctx.quadraticCurveTo(-hairWidth/3, -hairLen/2, 0, -hairLen);
+          ctx.quadraticCurveTo(hairWidth/3, -hairLen/2, hairWidth/2, 0);
           ctx.fill();
-        } else if (this.technique === 'seed') {
-          // Seed: квадратные петли
-          ctx.fillRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
-          ctx.strokeRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
+        } else if (this.technique === 'neural') {
+          // Нейронное свечение: пульсирующие частицы
+          const pulse = 0.7 + 0.3 * Math.sin(frameCount * 0.1 + this.phase);
+          ctx.globalAlpha = pulse;
+          ctx.shadowBlur = 15;
+          ctx.shadowColor = this.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, this.len / 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
         } else {
-          // Stockinette: обычные петли (эллипс)
+          // Stockinette: обычные петли
           ctx.beginPath();
           ctx.ellipse(0, 0, this.len / 5, (mult * this.len) / 2, 0, 0, Math.PI * 2);
           ctx.fill(); ctx.stroke();
@@ -652,13 +654,23 @@
         fctx.rotate(this.ang);
         fctx.fillStyle = this.color;
         
-        if (this.technique === 'cable') {
+        if (this.technique === 'fur') {
+          const wind = Math.sin(frameCount * 0.05 + this.phase) * this.windOffset;
+          fctx.rotate(wind);
+          const hairLen = this.len * 1.5;
+          const hairWidth = this.len / 8;
           fctx.beginPath();
-          fctx.ellipse(0, 0, this.len / 4, this.len / 2, 0.2, 0, Math.PI * 2);
-          fctx.fill(); fctx.stroke();
-        } else if (this.technique === 'seed') {
-          fctx.fillRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
-          fctx.strokeRect(-this.len/5, -this.len/2, this.len/2.5, this.len);
+          fctx.moveTo(-hairWidth/2, 0);
+          fctx.quadraticCurveTo(-hairWidth/3, -hairLen/2, 0, -hairLen);
+          fctx.quadraticCurveTo(hairWidth/3, -hairLen/2, hairWidth/2, 0);
+          fctx.fill();
+        } else if (this.technique === 'neural') {
+          fctx.shadowBlur = 15;
+          fctx.shadowColor = this.color;
+          fctx.beginPath();
+          fctx.arc(0, 0, this.len / 3, 0, Math.PI * 2);
+          fctx.fill();
+          fctx.shadowBlur = 0;
         } else {
           fctx.beginPath();
           fctx.ellipse(0, 0, this.len / 5, this.len / 2, 0, 0, Math.PI * 2);
@@ -720,13 +732,21 @@
           g.rotate(ang);
           g.fillStyle = `rgba(${r},${gr},${b},${200/255})`;
           
-          if (technique === 'cable') {
+          if (technique === 'fur') {
+            const hairLen = len * 1.5;
+            const hairWidth = len / 8;
             g.beginPath();
-            g.ellipse(0, 0, len / 4, len / 2, 0.2, 0, Math.PI * 2);
-            g.fill(); g.stroke();
-          } else if (technique === 'seed') {
-            g.fillRect(-len/5, -len/2, len/2.5, len);
-            g.strokeRect(-len/5, -len/2, len/2.5, len);
+            g.moveTo(-hairWidth/2, 0);
+            g.quadraticCurveTo(-hairWidth/3, -hairLen/2, 0, -hairLen);
+            g.quadraticCurveTo(hairWidth/3, -hairLen/2, hairWidth/2, 0);
+            g.fill();
+          } else if (technique === 'neural') {
+            g.shadowBlur = 15;
+            g.shadowColor = `rgba(${r},${gr},${b},1)`;
+            g.beginPath();
+            g.arc(0, 0, len / 3, 0, Math.PI * 2);
+            g.fill();
+            g.shadowBlur = 0;
           } else {
             g.beginPath();
             g.ellipse(0, 0, len / 5, len / 2, 0, 0, Math.PI * 2);
