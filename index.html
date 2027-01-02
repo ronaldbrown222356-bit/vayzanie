@@ -83,7 +83,7 @@
 
     .card {
       position: relative;
-      width: 100%; max-width: 700px;
+      width: 100%; max-width: 580px; /* УМЕНЬШЕНО: было 700px, чтобы не заходить на буквы */
       height: 85%; max-height: 420px;
       background: rgba(255,255,255,0.04);
       border: 2px solid rgba(255,255,255,0.2);
@@ -92,6 +92,7 @@
       justify-content: center; align-items: center;
       text-align: center; color: #fff;
       transition: all 0.3s; cursor: pointer;
+      z-index: 1; /* НИЖЕ логотипа (106), чтобы буквы были поверх */
     }
     .card:hover {
       background: rgba(255,255,255,0.08);
@@ -109,15 +110,14 @@
     .card-year { font-size: 48px; margin-bottom: 16px; opacity: 0.85; }
     .card-author { font-size: 44px; opacity: 0.75; }
 
-    /* ===== КНОПКА ЛАЙКА ===== */
+    /* ===== КНОПКА ЛАЙКА: КРАСНАЯ БЕЗ БЕЛОГО ===== */
     .like-btn {
       position: absolute;
-      width: 62px; height: 62px;
-      background: #fff;
+      width: 58px; height: 58px;
+      background: transparent; /* УБРАН белый фон */
       border: none; border-radius: 10px;
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.6);
       transition: transform 0.15s;
       z-index: 5;
     }
@@ -126,11 +126,11 @@
       position: absolute; inset: 0;
       display: flex; align-items: center; justify-content: center;
       font-family: Arial, sans-serif;
-      font-weight: 700; font-size: 19px; color: #111;
-      text-shadow: 0 0 5px #fff, 0 0 5px #fff, 0 0 3px #fff;
+      font-weight: 700; font-size: 18px; color: #fff; /* Белая цифра */
+      text-shadow: 0 0 8px #ff0000, 0 0 4px #ff0000; /* Красное свечение */
       pointer-events: none;
     }
-    .like-btn:hover { transform: scale(1.12); }
+    .like-btn:hover { transform: scale(1.15); }
     .like-btn.pop { animation: pop 0.35s ease; }
     @keyframes pop {
       0% { transform: scale(1); }
@@ -256,7 +256,7 @@
     let isAnimatingScroll = false;
 
     /* ================================================================
-       ЛАЙКИ В РЕАЛЬНОМ ВРЕМЕНИ — ТВОЙ КОНФИГ FIREBASE УЖЕ ВСТАВЛЕН ✅
+       ЛАЙКИ В РЕАЛЬНОМ ВРЕМЕНИ — FIREBASE REALTIME DATABASE
        ================================================================ */
     const firebaseConfig = {
       apiKey: "AIzaSyB8e_b_oAXZ4Q34Prp57mpQ0851bFtg7IY",
@@ -268,7 +268,7 @@
       appId: "1:437129453021:web:dca67c63dccff70093aa34"
     };
 
-    let likesRef = null;   // если не null — Firebase активен, лайки общие для всех
+    let likesRef = null;
 
     function initLikes() {
       const configured = typeof firebase !== 'undefined' &&
@@ -279,7 +279,6 @@
           firebase.initializeApp(firebaseConfig);
           likesRef = firebase.database().ref('likes');
 
-          // первый запуск: если в базе пусто — засеваем стартовые значения
           likesRef.once('value').then(snap => {
             if (!snap.exists()) {
               const seed = {};
@@ -288,7 +287,6 @@
             }
           });
 
-          // РЕАЛЬНОЕ ВРЕМЯ: любое изменение у любого пользователя прилетает сюда
           likesRef.on('value', snap => {
             const data = snap.val() || {};
             items.forEach(i => {
@@ -303,14 +301,12 @@
         }
       }
 
-      // Фолбэк без Firebase — локально (localStorage)
       loadLikesLocal();
       refreshLikeCounts();
     }
 
     function addLike(item) {
       if (likesRef) {
-        // transaction = безопасно, без гонок при одновременных нажатиях
         likesRef.child(item.title).transaction(v => (v || 0) + 1);
       } else {
         item.likes++;
@@ -362,13 +358,14 @@
             const likeBtn = document.createElement('button');
             likeBtn.className = 'like-btn';
             likeBtn.dataset.key = item.title;
+            // КРАСНОЕ СЕРДЕЧКО (без белого фона)
             likeBtn.innerHTML = `
-              <svg viewBox="0 0 24 24"><path fill="#ff00d0" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+              <svg viewBox="0 0 24 24"><path fill="#ff0000" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
               <span class="like-count">${item.likes}</span>
             `;
-            // Клик по сердечку: +1 (без stopPropagation!) — и событие
-            // всплывает на карточку → запускается вязание.
+            // ПУНКТ 3: stopPropagation — клик по сердечку НЕ запускает вязание
             likeBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
               addLike(item);
               likeBtn.classList.remove('pop');
               void likeBtn.offsetWidth;
@@ -473,7 +470,7 @@
     initLikes();
     renderPages();
 
-    // ===== KNITTING ENGINE (БЕЗ ИЗМЕНЕНИЙ) =====
+    // ===== KNITTING ENGINE =====
     const ctx = canvasEl.getContext('2d');
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
@@ -497,6 +494,11 @@
     let leftLines = [], rightLines = [];
     let totalCharsToType = 0, charsTypedSoFar = 0;
     let readingStartTime = 0, readingPhase = 'typing', waitStartTime = 0;
+
+    // ПУНКТ 4: переменные для сохранения состояния при паузе
+    let savedReadingPhase = null;
+    let savedCharsTypedSoFar = 0;
+    let savedReadingStartTime = 0;
 
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
@@ -679,7 +681,6 @@
     }
 
     function startKnitting(index) {
-      // +1 идёт ТОЛЬКО при клике по сердечку (см. addLike), здесь не трогаем
       currentIndex = index;
       mode = 'knitting';
       frameCount = 0;
@@ -688,6 +689,8 @@
       tcx = width / 2;
       readingPhase = 'typing';
       charsTypedSoFar = 0;
+      savedReadingPhase = null;
+      savedCharsTypedSoFar = 0;
 
       const item = items[currentIndex];
       const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.year}\n\n${item.textLeft}`;
@@ -872,12 +875,34 @@
       requestAnimationFrame(draw);
     }
 
+    // ПУНКТ 4: ПАУЗА СОХРАНЯЕТ ПРОГРЕСС ПЕЧАТИ
     canvasEl.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       if (mode === 'paused') {
-        mode = (readingPhase !== 'typing') ? 'reading' : 'knitting';
-        if (mode === 'knitting') currentAudio.play().catch(() => {});
+        // Возобновляем с того места, где остановились
+        if (savedReadingPhase === 'typing') {
+          mode = 'reading';
+          readingPhase = 'typing';
+          charsTypedSoFar = savedCharsTypedSoFar;
+          // Пересчитываем readingStartTime так, чтобы прогресс сохранился
+          const progress = charsTypedSoFar / totalCharsToType;
+          const elapsed = progress * TYPING_DURATION;
+          readingStartTime = performance.now() - elapsed;
+        } else if (savedReadingPhase === 'waiting') {
+          mode = 'reading';
+          readingPhase = 'waiting';
+          waitStartTime = performance.now();
+        } else {
+          mode = 'knitting';
+          currentAudio.play().catch(() => {});
+        }
       } else if (mode === 'knitting' || mode === 'reading') {
+        // Сохраняем состояние перед паузой
+        if (mode === 'reading') {
+          savedReadingPhase = readingPhase;
+          savedCharsTypedSoFar = charsTypedSoFar;
+          savedReadingStartTime = readingStartTime;
+        }
         mode = 'paused';
         currentAudio.pause();
       }
