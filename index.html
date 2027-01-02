@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Knit Gallery</title>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
+
+  <!-- ===== FIREBASE (реальное время лайков для всех) ===== -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -45,38 +50,40 @@
     #scrollContainer:active { cursor: grabbing; }
     #scrollContainer::-webkit-scrollbar { display: none; }
 
-    /* ПРАВКА 3: grid с пустой строкой 90px сверху для поиска */
     .page {
       flex: 0 0 100vw; width: 100vw; height: 100%;
       display: grid;
       grid-template-columns: 1fr auto 1fr;
-      grid-template-rows: 90px 42% 12% 42%;
+      grid-template-rows: 90px 1fr 130px 1fr;
       padding: 0;
       gap: 0;
       align-items: stretch;
     }
 
-    .card-slot { display: flex; padding: 15px; }
-    /* ПРАВКА 3: плашки в строках 2 и 4 (ниже поиска) */
+    .card-slot { display: flex; padding: 15px 30px; }
+
     .card-slot.top-left { 
       grid-row: 2; grid-column: 1;
-      justify-content: flex-start; align-items: center;
+      justify-content: flex-end; align-items: center;
     }
     .card-slot.top-right { 
       grid-row: 2; grid-column: 3;
-      justify-content: flex-end; align-items: center;
+      justify-content: flex-start; align-items: center;
     }
     .card-slot.bottom-left { 
       grid-row: 4; grid-column: 1;
-      justify-content: flex-start; align-items: center;
+      justify-content: flex-end; align-items: flex-start;
+      padding-top: 30px;
     }
     .card-slot.bottom-right { 
       grid-row: 4; grid-column: 3;
-      justify-content: flex-end; align-items: center;
+      justify-content: flex-start; align-items: flex-start;
+      padding-top: 30px;
     }
 
     .card {
-      width: 100%; max-width: 720px;
+      position: relative;
+      width: 100%; max-width: 700px;
       height: 85%; max-height: 420px;
       background: rgba(255,255,255,0.04);
       border: 2px solid rgba(255,255,255,0.2);
@@ -101,6 +108,40 @@
     .card-title { font-size: 62px; font-weight: 700; margin-bottom: 20px; }
     .card-year { font-size: 48px; margin-bottom: 16px; opacity: 0.85; }
     .card-author { font-size: 44px; opacity: 0.75; }
+
+    /* ===== КНОПКА ЛАЙКА ===== */
+    .like-btn {
+      position: absolute;
+      width: 62px; height: 62px;
+      background: #fff;
+      border: none; border-radius: 10px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.6);
+      transition: transform 0.15s;
+      z-index: 5;
+    }
+    .like-btn svg { width: 50px; height: 50px; display: block; }
+    .like-count {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: Arial, sans-serif;
+      font-weight: 700; font-size: 19px; color: #111;
+      text-shadow: 0 0 5px #fff, 0 0 5px #fff, 0 0 3px #fff;
+      pointer-events: none;
+    }
+    .like-btn:hover { transform: scale(1.12); }
+    .like-btn.pop { animation: pop 0.35s ease; }
+    @keyframes pop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.4); }
+      100% { transform: scale(1); }
+    }
+
+    .card-slot.top-left .like-btn    { right: -14px; bottom: -14px; }
+    .card-slot.top-right .like-btn   { left: -14px;  bottom: -14px; }
+    .card-slot.bottom-left .like-btn { right: -14px; top: -14px; }
+    .card-slot.bottom-right .like-btn{ left: -14px;  top: -14px; }
 
     #logoContainer {
       position: fixed; top: 50%; left: 50%;
@@ -180,18 +221,21 @@
       { 
         img: 'pattern1.jpg', audio: 'music1.mp3',
         title: 'The Kiss', author: 'Gustav Klimt', year: '1907-1908',
+        likes: 102,
         textLeft: 'Completed in 1908, The Kiss is far more than a romantic Art Nouveau icon—it was an act of artistic rebellion and a financial turning point for Gustav Klimt. Following a massive public scandal over his controversial ceiling paintings for the University of Vienna, which conservative critics slammed as "pornographic," Klimt retreated into his "Golden Period". Drawing on his father\'s background as a goldsmith and inspired by Byzantine mosaics in Ravenna, he applied real gold leaf to a massive square canvas. When it debuted at the 1908 Kunstschau exhibition in Vienna, it was still unfinished, yet the Austrian state immediately purchased it for an unprecedented 25,000 crowns (roughly $240,000 today)—five times the highest price ever paid for a painting in Austria at the time.',
         textRight: 'Today, it is a legally protected national treasure at Vienna\'s Belvedere Museum and can never be sold. However, given that Klimt\'s portraits have shattered auction records—including Portrait of Elisabeth Lederer reaching $236.4 million in 2025—art market experts estimate that if The Kiss ever hit the open market, it would easily command between $400 million and $800 million.'
       },
       { 
         img: 'pattern2.jpg', audio: 'music2.mp3',
         title: 'The Scream', author: 'Edvard Munch', year: '1893',
+        likes: 102,
         textLeft: 'Painted in 1893, Edvard Munch\'s The Scream was born out of a real panic attack during an evening walk overlooking Oslo, where the artist felt "an infinite scream passing through nature". Far from being a single canvas, Munch created four distinct versions in oil, tempera, and pastel, alongside lithographs. The artwork\'s modern history reads like a Hollywood heist thriller: one version was stolen from the National Gallery in Oslo in 1994 during the Winter Olympics (thieves left a cheeky note thanking staff for poor security), and another was taken at gunpoint from the Munch Museum in 2004, remaining missing for two years before police recovered it.',
         textRight: 'On the financial front, the 1895 pastel version—the only one in private hands, featuring a poem inscribed by Munch on the frame—made history at Sotheby\'s New York in May 2012. After a fierce 12-minute bidding war, financier Leon Black bought it for $119.9 million, setting a world auction record at the time. Today, the image transcends high art, serving as the direct visual inspiration for the Ghostface mask in the Scream horror franchise and the universal emoji.'
       },
       { 
         img: 'pattern3.jpg', audio: 'music3.mp3',
         title: 'The Starry Night', author: 'Vincent van Gogh', year: '1889',
+        likes: 102,
         textLeft: 'Despite being arguably the most famous painting in modern history, Vincent van Gogh considered The Starry Night a "failure". Painted in June 1889 inside the Saint-Paul-de-Mausole asylum in southern France—shortly after he famously mutilated his own ear—the scene was not painted at night. Van Gogh was barred from painting in his bedroom, so he worked from memory during the day, merging the view from his iron-barred window with an idealized Dutch village from his homeland.',
         textRight: 'Astrophysicists and fluid dynamicists have since discovered something extraordinary: the swirling sky isn\'t random madness, as Van Gogh\'s brushwork mathematically mirrors Kolmogorov turbulence, a complex physics phenomenon describing chaotic fluid flow. Because the painting has been permanently housed at New York\'s Museum of Modern Art (MoMA) since 1941—acquired by trading three works from the Lillie P. Bliss bequest—it has never been auctioned. Ironically, Van Gogh sold only a single painting during his impoverished lifetime, yet today The Starry Night is considered priceless, with market analysts valuing it well north of $1 billion if it were ever to leave MoMA\'s walls.'
       }
@@ -210,6 +254,86 @@
     let filteredItems = [...items];
     let currentPage = 0;
     let isAnimatingScroll = false;
+
+    /* ================================================================
+       ЛАЙКИ В РЕАЛЬНОМ ВРЕМЕНИ — ТВОЙ КОНФИГ FIREBASE УЖЕ ВСТАВЛЕН ✅
+       ================================================================ */
+    const firebaseConfig = {
+      apiKey: "AIzaSyB8e_b_oAXZ4Q34Prp57mpQ0851bFtg7IY",
+      authDomain: "knit-gallery.firebaseapp.com",
+      databaseURL: "https://knit-gallery-default-rtdb.firebaseio.com",
+      projectId: "knit-gallery",
+      storageBucket: "knit-gallery.firebasestorage.app",
+      messagingSenderId: "437129453021",
+      appId: "1:437129453021:web:dca67c63dccff70093aa34"
+    };
+
+    let likesRef = null;   // если не null — Firebase активен, лайки общие для всех
+
+    function initLikes() {
+      const configured = typeof firebase !== 'undefined' &&
+        firebaseConfig.databaseURL && !firebaseConfig.databaseURL.includes('YOUR_PROJECT');
+
+      if (configured) {
+        try {
+          firebase.initializeApp(firebaseConfig);
+          likesRef = firebase.database().ref('likes');
+
+          // первый запуск: если в базе пусто — засеваем стартовые значения
+          likesRef.once('value').then(snap => {
+            if (!snap.exists()) {
+              const seed = {};
+              items.forEach(i => seed[i.title] = i.likes);
+              likesRef.set(seed);
+            }
+          });
+
+          // РЕАЛЬНОЕ ВРЕМЯ: любое изменение у любого пользователя прилетает сюда
+          likesRef.on('value', snap => {
+            const data = snap.val() || {};
+            items.forEach(i => {
+              if (typeof data[i.title] === 'number') i.likes = data[i.title];
+            });
+            refreshLikeCounts();
+          });
+          return;
+        } catch (e) {
+          console.warn('Firebase не подключился, работаю локально:', e);
+          likesRef = null;
+        }
+      }
+
+      // Фолбэк без Firebase — локально (localStorage)
+      loadLikesLocal();
+      refreshLikeCounts();
+    }
+
+    function addLike(item) {
+      if (likesRef) {
+        // transaction = безопасно, без гонок при одновременных нажатиях
+        likesRef.child(item.title).transaction(v => (v || 0) + 1);
+      } else {
+        item.likes++;
+        saveLikesLocal();
+        refreshLikeCounts();
+      }
+    }
+
+    function saveLikesLocal() {
+      try { localStorage.setItem('knitLikes', JSON.stringify(items.map(i => i.likes))); } catch (e) {}
+    }
+    function loadLikesLocal() {
+      try {
+        const arr = JSON.parse(localStorage.getItem('knitLikes'));
+        if (Array.isArray(arr)) arr.forEach((v, i) => { if (items[i] != null) items[i].likes = v; });
+      } catch (e) {}
+    }
+    function refreshLikeCounts() {
+      document.querySelectorAll('.like-btn').forEach(btn => {
+        const it = items.find(i => i.title === btn.dataset.key);
+        if (it) btn.querySelector('.like-count').textContent = it.likes;
+      });
+    }
 
     function renderPages() {
       scrollContainer.innerHTML = '';
@@ -234,6 +358,24 @@
               <div class="card-year">${item.year}</div>
               <div class="card-author">${item.author}</div>
             `;
+
+            const likeBtn = document.createElement('button');
+            likeBtn.className = 'like-btn';
+            likeBtn.dataset.key = item.title;
+            likeBtn.innerHTML = `
+              <svg viewBox="0 0 24 24"><path fill="#ff00d0" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+              <span class="like-count">${item.likes}</span>
+            `;
+            // Клик по сердечку: +1 (без stopPropagation!) — и событие
+            // всплывает на карточку → запускается вязание.
+            likeBtn.addEventListener('click', (e) => {
+              addLike(item);
+              likeBtn.classList.remove('pop');
+              void likeBtn.offsetWidth;
+              likeBtn.classList.add('pop');
+            });
+            card.appendChild(likeBtn);
+
             card.addEventListener('click', (e) => {
               e.stopPropagation();
               startKnitting(items.indexOf(item));
@@ -257,6 +399,7 @@
         pageDots.appendChild(dot);
       }
       updateDots();
+      refreshLikeCounts();
     }
 
     function updateDots() {
@@ -327,9 +470,10 @@
       renderPages();
     });
 
+    initLikes();
     renderPages();
 
-    // ===== KNITTING ENGINE =====
+    // ===== KNITTING ENGINE (БЕЗ ИЗМЕНЕНИЙ) =====
     const ctx = canvasEl.getContext('2d');
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
@@ -535,6 +679,7 @@
     }
 
     function startKnitting(index) {
+      // +1 идёт ТОЛЬКО при клике по сердечку (см. addLike), здесь не трогаем
       currentIndex = index;
       mode = 'knitting';
       frameCount = 0;
@@ -590,7 +735,6 @@
 
       playAudioFor(currentIndex);
 
-      // ПРАВКА 2: входим в fullscreen — убираем строки браузера
       enterFullscreen();
 
       startScreen.style.display = 'none';
@@ -616,7 +760,6 @@
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
 
-      // ПРАВКА 1: обновление только если не на паузе
       if (mode !== 'paused') {
         frameCount++;
         cx = lerp(cx, tcx, 0.1);
@@ -650,7 +793,6 @@
         }
       }
 
-      // Отрисовка картины и стежков (работает и на паузе)
       ctx.save();
       ctx.translate(cx, height / 2);
       if (preRenderedCanvases[currentIndex]) {
@@ -664,7 +806,6 @@
       }
       ctx.restore();
 
-      // ПРАВКА 1: отрисовка текста работает и на паузе (reading || paused)
       if ((mode === 'reading' || mode === 'paused') && leftLines.length > 0) {
         const fontSize = currentFontSize;
         ctx.font = `${fontSize}px 'Caveat', cursive`;
@@ -717,7 +858,6 @@
           }
         }
 
-        // Курсор мигает только когда не на паузе
         if (readingPhase === 'typing' && mode !== 'paused' && frameCount % 60 < 30) {
           const cursorHeight = fontSize * 1.2;
           const cursorYOffset = -fontSize * 0.15;
