@@ -59,7 +59,7 @@
       align-items: stretch;
     }
 
-    .card-slot { display: flex; padding: 10px 15px; }
+    .card-slot { display: flex; padding: 10px 80px; }
 
     .card-slot.top-left { 
       grid-row: 2; grid-column: 1;
@@ -117,7 +117,7 @@
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       transition: transform 0.15s;
-      z-index: 5;
+      z-index: 110;
     }
     .like-btn svg { width: 50px; height: 50px; display: block; }
     .like-count {
@@ -572,19 +572,16 @@
       textPadding = 50;
       leftX = textPadding;
       rightX = width - textPadding;
-      const gap = 60;
+      const gap = 100; // УВЕЛИЧЕНО с 60 до 100
       
-      // Сначала считаем ширину картины по высоте
       const paintingByHeight = height * 0.92;
       paintingWidth = paintingByHeight;
       
-      // Теперь ограничиваем текстовые колонки так, чтобы они не заходили на картину
       const centerX = width / 2;
       const maxTextWidth = centerX - paintingWidth / 2 - gap - textPadding;
       
       textColumnWidth = Math.min(maxTextWidth, width * 0.35, 480);
       
-      // Пересчитываем позиции
       leftX = textPadding;
       rightX = width - textColumnWidth - textPadding;
       
@@ -913,10 +910,9 @@
       togglePause();
     });
 
-    // ПУНКТ 3: ПАУЗА ПО ПРОБЕЛУ
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' && mode !== 'loading') {
-        e.preventDefault(); // чтобы страница не скроллилась
+        e.preventDefault();
         togglePause();
       }
       if (e.key === 'Escape' && mode !== 'loading') {
