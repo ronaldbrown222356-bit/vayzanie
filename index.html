@@ -6,7 +6,6 @@
   <title>Knit Gallery</title>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
 
-  <!-- ===== FIREBASE (реальное время лайков для всех) ===== -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 
@@ -60,7 +59,7 @@
       align-items: stretch;
     }
 
-    .card-slot { display: flex; padding: 15px 30px; }
+    .card-slot { display: flex; padding: 10px 15px; }
 
     .card-slot.top-left { 
       grid-row: 2; grid-column: 1;
@@ -73,18 +72,18 @@
     .card-slot.bottom-left { 
       grid-row: 4; grid-column: 1;
       justify-content: flex-end; align-items: flex-start;
-      padding-top: 30px;
+      padding-top: 20px;
     }
     .card-slot.bottom-right { 
       grid-row: 4; grid-column: 3;
       justify-content: flex-start; align-items: flex-start;
-      padding-top: 30px;
+      padding-top: 20px;
     }
 
     .card {
       position: relative;
-      width: 100%; max-width: 580px; /* УМЕНЬШЕНО: было 700px, чтобы не заходить на буквы */
-      height: 85%; max-height: 420px;
+      width: 100%; max-width: 650px;
+      height: 85%; max-height: 440px;
       background: rgba(255,255,255,0.04);
       border: 2px solid rgba(255,255,255,0.2);
       border-radius: 18px; padding: 30px;
@@ -92,7 +91,7 @@
       justify-content: center; align-items: center;
       text-align: center; color: #fff;
       transition: all 0.3s; cursor: pointer;
-      z-index: 1; /* НИЖЕ логотипа (106), чтобы буквы были поверх */
+      z-index: 1;
     }
     .card:hover {
       background: rgba(255,255,255,0.08);
@@ -110,11 +109,10 @@
     .card-year { font-size: 48px; margin-bottom: 16px; opacity: 0.85; }
     .card-author { font-size: 44px; opacity: 0.75; }
 
-    /* ===== КНОПКА ЛАЙКА: КРАСНАЯ БЕЗ БЕЛОГО ===== */
     .like-btn {
       position: absolute;
       width: 58px; height: 58px;
-      background: transparent; /* УБРАН белый фон */
+      background: transparent;
       border: none; border-radius: 10px;
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
@@ -126,8 +124,8 @@
       position: absolute; inset: 0;
       display: flex; align-items: center; justify-content: center;
       font-family: Arial, sans-serif;
-      font-weight: 700; font-size: 18px; color: #fff; /* Белая цифра */
-      text-shadow: 0 0 8px #ff0000, 0 0 4px #ff0000; /* Красное свечение */
+      font-weight: 700; font-size: 18px; color: #fff;
+      text-shadow: 0 0 8px #ff0000, 0 0 4px #ff0000;
       pointer-events: none;
     }
     .like-btn:hover { transform: scale(1.15); }
@@ -255,9 +253,6 @@
     let currentPage = 0;
     let isAnimatingScroll = false;
 
-    /* ================================================================
-       ЛАЙКИ В РЕАЛЬНОМ ВРЕМЕНИ — FIREBASE REALTIME DATABASE
-       ================================================================ */
     const firebaseConfig = {
       apiKey: "AIzaSyB8e_b_oAXZ4Q34Prp57mpQ0851bFtg7IY",
       authDomain: "knit-gallery.firebaseapp.com",
@@ -358,12 +353,10 @@
             const likeBtn = document.createElement('button');
             likeBtn.className = 'like-btn';
             likeBtn.dataset.key = item.title;
-            // КРАСНОЕ СЕРДЕЧКО (без белого фона)
             likeBtn.innerHTML = `
               <svg viewBox="0 0 24 24"><path fill="#ff0000" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
               <span class="like-count">${item.likes}</span>
             `;
-            // ПУНКТ 3: stopPropagation — клик по сердечку НЕ запускает вязание
             likeBtn.addEventListener('click', (e) => {
               e.stopPropagation();
               addLike(item);
@@ -470,7 +463,6 @@
     initLikes();
     renderPages();
 
-    // ===== KNITTING ENGINE =====
     const ctx = canvasEl.getContext('2d');
     const finished = document.createElement('canvas');
     const fctx = finished.getContext('2d');
@@ -489,13 +481,12 @@
     let frameCount = 0, knittingFrameCount = 0;
 
     let textColumnWidth = 0, textPadding = 40;
-    let leftX = 0, rightX = 0, paintingWidth = 0;
+    let leftX = 0, rightX = 0, paintingWidth = 0, paintingLeft = 0, paintingRight = 0;
     let currentFontSize = 28;
     let leftLines = [], rightLines = [];
     let totalCharsToType = 0, charsTypedSoFar = 0;
     let readingStartTime = 0, readingPhase = 'typing', waitStartTime = 0;
 
-    // ПУНКТ 4: переменные для сохранения состояния при паузе
     let savedReadingPhase = null;
     let savedCharsTypedSoFar = 0;
     let savedReadingStartTime = 0;
@@ -578,14 +569,29 @@
     }
 
     function recalcLayout() {
-      textColumnWidth = Math.min(width * 0.30, 440);
       textPadding = 50;
       leftX = textPadding;
-      rightX = width - textColumnWidth - textPadding;
+      rightX = width - textPadding;
       const gap = 60;
-      const paintingLeft = leftX + textColumnWidth + gap;
-      const paintingRight = rightX - gap;
+      
+      // Сначала считаем ширину картины по высоте
+      const paintingByHeight = height * 0.92;
+      paintingWidth = paintingByHeight;
+      
+      // Теперь ограничиваем текстовые колонки так, чтобы они не заходили на картину
+      const centerX = width / 2;
+      const maxTextWidth = centerX - paintingWidth / 2 - gap - textPadding;
+      
+      textColumnWidth = Math.min(maxTextWidth, width * 0.35, 480);
+      
+      // Пересчитываем позиции
+      leftX = textPadding;
+      rightX = width - textColumnWidth - textPadding;
+      
+      paintingLeft = leftX + textColumnWidth + gap;
+      paintingRight = rightX - gap;
       paintingWidth = Math.min(paintingRight - paintingLeft, height * 0.92);
+      
       currentFontSize = Math.min(width / 22, 54);
     }
 
@@ -737,7 +743,6 @@
       }
 
       playAudioFor(currentIndex);
-
       enterFullscreen();
 
       startScreen.style.display = 'none';
@@ -875,16 +880,12 @@
       requestAnimationFrame(draw);
     }
 
-    // ПУНКТ 4: ПАУЗА СОХРАНЯЕТ ПРОГРЕСС ПЕЧАТИ
-    canvasEl.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
+    function togglePause() {
       if (mode === 'paused') {
-        // Возобновляем с того места, где остановились
         if (savedReadingPhase === 'typing') {
           mode = 'reading';
           readingPhase = 'typing';
           charsTypedSoFar = savedCharsTypedSoFar;
-          // Пересчитываем readingStartTime так, чтобы прогресс сохранился
           const progress = charsTypedSoFar / totalCharsToType;
           const elapsed = progress * TYPING_DURATION;
           readingStartTime = performance.now() - elapsed;
@@ -897,7 +898,6 @@
           currentAudio.play().catch(() => {});
         }
       } else if (mode === 'knitting' || mode === 'reading') {
-        // Сохраняем состояние перед паузой
         if (mode === 'reading') {
           savedReadingPhase = readingPhase;
           savedCharsTypedSoFar = charsTypedSoFar;
@@ -906,9 +906,19 @@
         mode = 'paused';
         currentAudio.pause();
       }
+    }
+
+    canvasEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      togglePause();
     });
 
+    // ПУНКТ 3: ПАУЗА ПО ПРОБЕЛУ
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && mode !== 'loading') {
+        e.preventDefault(); // чтобы страница не скроллилась
+        togglePause();
+      }
       if (e.key === 'Escape' && mode !== 'loading') {
         exitToGallery();
       }
