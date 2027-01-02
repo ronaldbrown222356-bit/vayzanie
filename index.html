@@ -236,11 +236,19 @@
         likes: 102,
         textLeft: 'Despite being arguably the most famous painting in modern history, Vincent van Gogh considered The Starry Night a "failure". Painted in June 1889 inside the Saint-Paul-de-Mausole asylum in southern France—shortly after he famously mutilated his own ear—the scene was not painted at night. Van Gogh was barred from painting in his bedroom, so he worked from memory during the day, merging the view from his iron-barred window with an idealized Dutch village from his homeland.',
         textRight: 'Astrophysicists and fluid dynamicists have since discovered something extraordinary: the swirling sky isn\'t random madness, as Van Gogh\'s brushwork mathematically mirrors Kolmogorov turbulence, a complex physics phenomenon describing chaotic fluid flow. Because the painting has been permanently housed at New York\'s Museum of Modern Art (MoMA) since 1941—acquired by trading three works from the Lillie P. Bliss bequest—it has never been auctioned. Ironically, Van Gogh sold only a single painting during his impoverished lifetime, yet today The Starry Night is considered priceless, with market analysts valuing it well north of $1 billion if it were ever to leave MoMA\'s walls.'
+      },
+      { 
+        img: 'pattern4.jpg', audio: 'music4.mp3',
+        title: 'Mona Lisa', author: 'Leonardo da Vinci', year: '1503-1519',
+        likes: 102,
+        textLeft: 'Painted between 1503 and 1519, the Mona Lisa—likely a portrait of Lisa Gherardini, wife of Florentine merchant Francesco del Giocondo—was Leonardo\'s constant companion until his death in France in 1519, after which it entered the French royal collection. Legend says Napoleon hung it in his bedroom for years. But the painting became a true global superstar on August 21, 1911, when Italian handyman Vincenzo Peruggia simply hid inside the Louvre after closing and walked out with it under his coat. The two-year mania that followed—front-page headlines, suspect interrogations, even a young Picasso briefly questioned—turned a Renaissance portrait into the first modern viral image.',
+        textRight: 'Under French heritage law the Mona Lisa is "out of commerce"—it belongs to the nation and can never be sold, so it has no official price. However, during its 1962-63 world tour, sponsored by President Kennedy, Lloyd\'s of London insured it for $100 million, a figure worth over $1 billion today. The Louvre now dedicates an entire room to it with one-way traffic flow, and roughly 10 million visitors each year pass behind bulletproof glass to meet her enigmatic smile.'
       }
     ];
 
-    const TOTAL_PAGES = 3;
     const SLOTS_PER_PAGE = 4;
+    // Страниц теперь ровно столько, сколько нужно для всех картин
+    const TOTAL_PAGES = Math.ceil(items.length / SLOTS_PER_PAGE);
     const SLOT_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 
     const searchInput = document.getElementById('searchInput');
@@ -274,12 +282,14 @@
           firebase.initializeApp(firebaseConfig);
           likesRef = firebase.database().ref('likes');
 
+          // Засеваем только те картины, которых ещё нет в базе
           likesRef.once('value').then(snap => {
-            if (!snap.exists()) {
-              const seed = {};
-              items.forEach(i => seed[i.title] = i.likes);
-              likesRef.set(seed);
-            }
+            const data = snap.val() || {};
+            const updates = {};
+            items.forEach(i => {
+              if (typeof data[i.title] !== 'number') updates[i.title] = i.likes;
+            });
+            if (Object.keys(updates).length) likesRef.update(updates);
           });
 
           likesRef.on('value', snap => {
@@ -490,7 +500,7 @@
     let savedReadingPhase = null;
     let savedCharsTypedSoFar = 0;
     let savedReadingStartTime = 0;
-    let savedAudioPausedByUser = false; // запоминаем, была ли музыка на паузе до остановки
+    let savedAudioPausedByUser = false;
 
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
@@ -569,19 +579,15 @@
       }
     }
 
-    // ПРАВКА 2: строгие границы текста — текст никогда не заходит на картину
     function recalcLayout() {
       textPadding = 50;
-      const minTextZoneWidth = 320; // минимальная ширина зоны для текста
+      const minTextZoneWidth = 320;
       const gap = 80;
 
-      // Сначала определяем максимально возможную ширину картины,
-      // оставляя место для текста с обеих сторон
       const maxPaintingWidth = width - 2 * textPadding - 2 * minTextZoneWidth - 2 * gap;
       const paintingByHeight = height * 0.92;
       paintingWidth = Math.min(paintingByHeight, maxPaintingWidth);
 
-      // Теперь ширина текстовой колонки = всё, что осталось до картины минус gap
       const centerX = width / 2;
       const paintingHalf = paintingWidth / 2;
       
@@ -710,6 +716,8 @@
       const fullRightText = item.textRight;
 
       recalcLayout();
+      recalcLayout();
+
       let fontSize = currentFontSize;
       const testLeft = getWrappedLines(fullLeftText, textColumnWidth, fontSize);
       const testRight = getWrappedLines(fullRightText, textColumnWidth, fontSize);
@@ -887,7 +895,6 @@
       requestAnimationFrame(draw);
     }
 
-    // ПРАВКА 3: пауза сохраняет состояние музыки и возобновляет её
     function togglePause() {
       if (mode === 'paused') {
         if (savedReadingPhase === 'typing') {
@@ -897,7 +904,6 @@
           const progress = charsTypedSoFar / totalCharsToType;
           const elapsed = progress * TYPING_DURATION;
           readingStartTime = performance.now() - elapsed;
-          // Возобновляем музыку, если она играла до паузы
           if (!savedAudioPausedByUser) {
             currentAudio.play().catch(() => {});
           }
@@ -915,7 +921,6 @@
           }
         }
       } else if (mode === 'knitting' || mode === 'reading') {
-        // Запоминаем, играла ли музыка
         savedAudioPausedByUser = currentAudio.paused;
         if (mode === 'reading') {
           savedReadingPhase = readingPhase;
