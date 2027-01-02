@@ -490,6 +490,7 @@
     let savedReadingPhase = null;
     let savedCharsTypedSoFar = 0;
     let savedReadingStartTime = 0;
+    let savedAudioPausedByUser = false; // запоминаем, была ли музыка на паузе до остановки
 
     const TYPING_DURATION = 20000;
     const WAIT_AFTER_TYPING = 2500;
@@ -568,27 +569,35 @@
       }
     }
 
+    // ПРАВКА 2: строгие границы текста — текст никогда не заходит на картину
     function recalcLayout() {
       textPadding = 50;
-      leftX = textPadding;
-      rightX = width - textPadding;
-      const gap = 100; // УВЕЛИЧЕНО с 60 до 100
-      
+      const minTextZoneWidth = 320; // минимальная ширина зоны для текста
+      const gap = 80;
+
+      // Сначала определяем максимально возможную ширину картины,
+      // оставляя место для текста с обеих сторон
+      const maxPaintingWidth = width - 2 * textPadding - 2 * minTextZoneWidth - 2 * gap;
       const paintingByHeight = height * 0.92;
-      paintingWidth = paintingByHeight;
-      
+      paintingWidth = Math.min(paintingByHeight, maxPaintingWidth);
+
+      // Теперь ширина текстовой колонки = всё, что осталось до картины минус gap
       const centerX = width / 2;
-      const maxTextWidth = centerX - paintingWidth / 2 - gap - textPadding;
+      const paintingHalf = paintingWidth / 2;
       
-      textColumnWidth = Math.min(maxTextWidth, width * 0.35, 480);
-      
+      textColumnWidth = Math.min(
+        centerX - paintingHalf - gap - textPadding,
+        width * 0.32,
+        460
+      );
+
       leftX = textPadding;
       rightX = width - textColumnWidth - textPadding;
-      
+
       paintingLeft = leftX + textColumnWidth + gap;
       paintingRight = rightX - gap;
-      paintingWidth = Math.min(paintingRight - paintingLeft, height * 0.92);
-      
+      paintingWidth = paintingRight - paintingLeft;
+
       currentFontSize = Math.min(width / 22, 54);
     }
 
@@ -694,6 +703,7 @@
       charsTypedSoFar = 0;
       savedReadingPhase = null;
       savedCharsTypedSoFar = 0;
+      savedAudioPausedByUser = false;
 
       const item = items[currentIndex];
       const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.year}\n\n${item.textLeft}`;
@@ -877,6 +887,7 @@
       requestAnimationFrame(draw);
     }
 
+    // ПРАВКА 3: пауза сохраняет состояние музыки и возобновляет её
     function togglePause() {
       if (mode === 'paused') {
         if (savedReadingPhase === 'typing') {
@@ -886,15 +897,26 @@
           const progress = charsTypedSoFar / totalCharsToType;
           const elapsed = progress * TYPING_DURATION;
           readingStartTime = performance.now() - elapsed;
+          // Возобновляем музыку, если она играла до паузы
+          if (!savedAudioPausedByUser) {
+            currentAudio.play().catch(() => {});
+          }
         } else if (savedReadingPhase === 'waiting') {
           mode = 'reading';
           readingPhase = 'waiting';
           waitStartTime = performance.now();
+          if (!savedAudioPausedByUser) {
+            currentAudio.play().catch(() => {});
+          }
         } else {
           mode = 'knitting';
-          currentAudio.play().catch(() => {});
+          if (!savedAudioPausedByUser) {
+            currentAudio.play().catch(() => {});
+          }
         }
       } else if (mode === 'knitting' || mode === 'reading') {
+        // Запоминаем, играла ли музыка
+        savedAudioPausedByUser = currentAudio.paused;
         if (mode === 'reading') {
           savedReadingPhase = readingPhase;
           savedCharsTypedSoFar = charsTypedSoFar;
