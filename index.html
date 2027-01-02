@@ -247,7 +247,6 @@
     ];
 
     const SLOTS_PER_PAGE = 4;
-    // Страниц теперь ровно столько, сколько нужно для всех картин
     const TOTAL_PAGES = Math.ceil(items.length / SLOTS_PER_PAGE);
     const SLOT_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 
@@ -282,7 +281,6 @@
           firebase.initializeApp(firebaseConfig);
           likesRef = firebase.database().ref('likes');
 
-          // Засеваем только те картины, которых ещё нет в базе
           likesRef.once('value').then(snap => {
             const data = snap.val() || {};
             const updates = {};
@@ -698,7 +696,14 @@
       }
     }
 
+    // ===== ИСПРАВЛЕНИЕ: сцена строится ПОСЛЕ входа в фуллскрин =====
     function startKnitting(index) {
+      // Ждём загрузки картинки при самом первом клике
+      if (patternData.length === 0) {
+        setTimeout(() => startKnitting(index), 200);
+        return;
+      }
+
       currentIndex = index;
       mode = 'knitting';
       frameCount = 0;
@@ -710,12 +715,27 @@
       savedReadingPhase = null;
       savedCharsTypedSoFar = 0;
       savedAudioPausedByUser = false;
+      leftLines = [];
+      rightLines = [];
+      stitches = [];
+
+      startScreen.style.display = 'none';
+      canvasEl.classList.add('active');
+      enterFullscreen();
+
+      // Строим сцену (текст + стежки) только когда размеры фуллскрина устоялись
+      setTimeout(buildScene, 450);
+
+      requestAnimationFrame(draw);
+    }
+
+    function buildScene() {
+      if (mode === 'loading') return;
 
       const item = items[currentIndex];
       const fullLeftText = `${item.title}\n\n${item.author}\n\n${item.year}\n\n${item.textLeft}`;
       const fullRightText = item.textRight;
 
-      recalcLayout();
       recalcLayout();
 
       let fontSize = currentFontSize;
@@ -729,13 +749,12 @@
       leftLines = getWrappedLines(fullLeftText, textColumnWidth, fontSize);
       rightLines = getWrappedLines(fullRightText, textColumnWidth, fontSize);
 
-      const totalLeftChars = leftLines.join('').length;
-      const totalRightChars = rightLines.join('').length;
-      totalCharsToType = totalLeftChars + totalRightChars;
+      totalCharsToType = leftLines.join('').length + rightLines.join('').length;
 
       fctx.fillStyle = '#000';
       fctx.fillRect(0, 0, width, height);
       stitches = [];
+      frameCount = 0; // сброс — стежки появляются каскадом, как раньше
 
       const imgData = patternData[currentIndex];
       if (imgData) {
@@ -758,12 +777,6 @@
       }
 
       playAudioFor(currentIndex);
-      enterFullscreen();
-
-      startScreen.style.display = 'none';
-      canvasEl.classList.add('active');
-      
-      requestAnimationFrame(draw);
     }
 
     function exitToGallery() {
